@@ -1228,6 +1228,22 @@ select:hover{ color: var(--text); }
   box-sizing: border-box;
   background: var(--panel-2);
   border: 1px solid var(--line);
+  transition: box-shadow 140ms ease, filter 140ms ease;
+}
+
+/* Hover life: glow ring + brighten instead of scaling, so the square
+   never visually overlaps its neighbours (layout stays clean). */
+.hm-day:not(.pad):hover{
+  filter: brightness(1.3);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent),
+    0 0 7px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.hm-day.lv0:not(.pad):hover{
+  filter: brightness(1.15);
+  box-shadow:
+    0 0 0 1.5px var(--line),
+    0 0 6px color-mix(in srgb, var(--faint) 45%, transparent);
 }
 
 /* Blank = no data (not zero). Pads outside the year are invisible. */
@@ -1260,6 +1276,74 @@ select:hover{ color: var(--text); }
 .heatmap-legend .hm-day{
   width: 11px;
   height: 11px;
+}
+
+/* Hover tooltip for heatmap days: instant, theme-aware, follows the
+   cursor (native title stays as fallback on touch/coarse pointers). */
+.heatmap-tip{
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-panel);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition: opacity 80ms ease, visibility 80ms;
+}
+.heatmap-tip.show{
+  visibility: visible;
+  opacity: 1;
+  /* Springy pop-in: overshoots translateY via the 1.4 bezier term. */
+  animation: hm-tip-pop 180ms cubic-bezier(.2, .9, .3, 1.4);
+}
+@keyframes hm-tip-pop{
+  0%{ opacity: 0; transform: translateY(6px); }
+  100%{ opacity: 1; transform: translateY(0); }
+}
+/* Caret pointing back at the hovered square (top edge by default, bottom
+   edge when the tip flips above the cursor). */
+.heatmap-tip::after{
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 10px;
+  width: 8px;
+  height: 8px;
+  background: var(--panel-2);
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.heatmap-tip.above::after{
+  top: auto;
+  bottom: -4px;
+  border-left: none;
+  border-top: none;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.heatmap-tip .tip-day{
+  color: var(--faint);
+}
+.heatmap-tip .tip-val{
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.heatmap-tip .tip-val.no{
+  color: var(--faint);
+  font-weight: 500;
 }
 
 @media (max-width: 620px){

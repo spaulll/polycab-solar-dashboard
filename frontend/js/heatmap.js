@@ -5,6 +5,7 @@
 // when data exists, persists via prefs.js (heatmapYear).
 
 import { loadPref, savePref } from './prefs.js';
+import { fmt } from './format.js';
 
 const el = id => document.getElementById(id);
 
@@ -12,6 +13,18 @@ const YEAR_KEY = 'heatmapYear';
 
 let latestDays = [];
 let selectedYear = null;
+
+// Custom hover tooltip. Native `title` tooltips are delayed (~1s) and
+// fiddly on 12px cells, so on fine pointers we show an instant, styled
+// tooltip instead (date + total generation of that day) and suppress the
+// native one while it's visible. Touch/coarse pointers keep native titles.
+const FINE_POINTER = typeof matchMedia === 'function' &&
+  matchMedia('(hover: hover) and (pointer: fine)').matches;
+let tipEl = null;
+let tipDay = null;
+let tipVal = null;
+let tipVisible = false;
+let tipCell = null;
 
 function yearsInData(){
   const years = new Set();
@@ -43,6 +56,98 @@ function levelFor(kwh, max){
   if(f <= 0.5) return 2;
   if(f <= 0.75) return 3;
   return 4;
+}
+
+function dayLabel(iso){
+  const parts = String(iso).split('-');
+  if(parts.length !== 3) return String(iso);
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if(Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function tipPlace(e){
+  const r = tipEl.getBoundingClientRect();
+  const g = 10;
+  let x = e.clientX + 14;
+  let y = e.clientY + 16;
+  const above = y + r.height > window.innerHeight - g;
+  if(x + r.width > window.innerWidth - g) x = Math.max(g, e.clientX - r.width - 14);
+  if(above) y = Math.max(g, e.clientY - r.height - 12);
+  tipEl.classList.toggle('above', above);
+  tipEl.style.left = x + 'px';
+  tipEl.style.top = y + 'px';
+}
+
+function tipShow(cell, e){
+  const day = cell.dataset.day || '';
+  const raw = cell.dataset.kwh;
+  const has = raw !== undefined && raw !== '' && Number.isFinite(Number(raw));
+  tipDay.textContent = dayLabel(day);
+  tipVal.textContent = has ? `${fmt(Number(raw), 1)} kWh total` : 'no data';
+  tipVal.classList.toggle('no', !has);
+  if(tipCell && tipCell !== cell && tipCell._origTitle !== undefined){
+    tipCell.title = tipCell._origTitle;
+    delete tipCell._origTitle;
+  }
+  tipCell = cell;
+  if(cell.title !== undefined){
+    cell._origTitle = cell.title;
+    cell.removeAttribute('title');
+  }
+  tipEl.classList.add('show');
+  tipVisible = true;
+  tipPlace(e);
+}
+
+function tipHide(){
+  if(!tipVisible) return;
+  tipVisible = false;
+  tipEl.classList.remove('show');
+  if(tipCell){
+    if(tipCell._origTitle !== undefined){
+      tipCell.title = tipCell._origTitle;
+      delete tipCell._origTitle;
+    }
+    tipCell = null;
+  }
+}
+
+let lastX = -1;
+let lastY = -1;
+
+function bindTip(grid){
+  if(!FINE_POINTER || !tipEl || !grid) return;
+  grid.addEventListener('pointerover', e => {
+    lastX = e.clientX;
+    lastY = e.clientY;
+    const cell = e.target.closest && e.target.closest('.hm-day');
+    if(cell && !cell.classList.contains('pad')) tipShow(cell, e);
+    else tipHide();
+  });
+  grid.addEventListener('pointermove', e => {
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if(tipVisible) tipPlace(e);
+  });
+  grid.addEventListener('pointerout', e => {
+    const next = e.relatedTarget && e.relatedTarget.closest
+      ? e.relatedTarget.closest('.hm-day')
+      : null;
+    if(next !== e.target) tipHide();
+  });
+  // .heatmap-scroll scrolls horizontally on phones; capture catches inner
+  // scrollables (scroll doesn't bubble). Only dismiss when the hovered cell
+  // actually moves out from under the pointer — settling scrolls from async
+  // layout shifts must not kill a live tooltip.
+  const hideIfPointerLeft = () => {
+    if(!tipVisible || lastX < 0) return;
+    const under = document.elementFromPoint(lastX, lastY);
+    const cell = under && under.closest ? under.closest('.hm-day') : null;
+    if(!cell || cell !== tipCell) tipHide();
+  };
+  window.addEventListener('scroll', hideIfPointerLeft, true);
+  window.addEventListener('resize', hideIfPointerLeft);
 }
 
 function syncYearSelect(){
@@ -78,6 +183,9 @@ function renderGrid(){
     if(note){ note.hidden = true; }
     return;
   }
+  // Cells get replaced below; drop any hover tooltip first so it never
+  // lingers over a detached/outdated square after a year switch.
+  tipHide();
   const year = Number(selectedYear);
   const byDay = new Map();
   for(const d of latestDays){
@@ -114,9 +222,12 @@ function renderGrid(){
           const kwh = byDay.get(iso);
           withData++;
           cell.className = `hm-day lv${levelFor(kwh, max)}`;
+          cell.dataset.day = iso;
+          cell.dataset.kwh = kwh;
           cell.title = `${iso} · ${Number(kwh).toFixed(1)} kWh`;
         }else{
           cell.className = 'hm-day lv0';
+          cell.dataset.day = iso;
           cell.title = `${iso} · no data`;
         }
       }
@@ -167,6 +278,19 @@ function initHeatmap(){
       renderGrid();
     });
   }
+
+  if(FINE_POINTER){
+    tipEl = document.createElement('div');
+    tipEl.className = 'heatmap-tip';
+    tipEl.setAttribute('role', 'tooltip');
+    tipDay = document.createElement('span');
+    tipDay.className = 'tip-day';
+    tipVal = document.createElement('span');
+    tipVal.className = 'tip-val';
+    tipEl.append(tipDay, tipVal);
+    document.body.appendChild(tipEl);
+  }
+  bindTip(el('heatmapGrid'));
 }
 
 export { initHeatmap, renderHeatmap };
