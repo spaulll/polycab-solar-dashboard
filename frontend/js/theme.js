@@ -58,8 +58,8 @@ function syncToggleLabel(pref = themePreference(), resolved = currentTheme()){
   const btn = document.getElementById('themeToggle');
   if(!btn) return;
   const prefLabel = pref === 'auto' ? `auto (system ${resolved})` : pref;
-  btn.setAttribute('aria-label', `Theme: ${prefLabel} — click for ${next} mode`);
-  btn.setAttribute('title', `Theme: ${prefLabel} — click for ${next}`);
+  btn.setAttribute('aria-label', `Theme: ${prefLabel}, click for ${next} mode`);
+  btn.setAttribute('title', `Theme: ${prefLabel}, click for ${next}`);
 }
 
 function applyResolved(resolved){

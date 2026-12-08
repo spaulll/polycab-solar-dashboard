@@ -63,8 +63,7 @@ function renderStats(payload){
   // window; the record spans all stored history (daily aggregates are
   // permanent). The sensor measures the inverter's own heatsink, not the air.
   const span = payload?.detail_span;
-  el('tempLabel').textContent =
-    'inverter heatsink sensor · not ambient air';
+  el('tempLabel').textContent = 'Inverter heatsink sensor';
   el('tempLabel').title =
     'Profiles aggregate daylight readings' +
     (span ? ` from ${span.from} to ${span.to}` : '') +

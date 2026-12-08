@@ -109,12 +109,6 @@
         <path d="M12 7.5V12l3 2"/>
       </g>
     </symbol>
-    <symbol id="i-download" viewBox="0 0 24 24">
-      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3v12m0 0-4.8-4.8M12 15l4.8-4.8"/>
-        <path d="M3.5 18v2A1.5 1.5 0 0 0 5 21.5h14a1.5 1.5 0 0 0 1.5-1.5v-2"/>
-      </g>
-    </symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24">
       <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"
             fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
@@ -222,7 +216,7 @@
             <span class="weather-temp" id="weatherTemp">–°</span>
           </button>
           <button class="theme-toggle" id="themeToggle" type="button"
-                  aria-label="Theme: auto (click for light mode)" title="Theme: auto — click for light">
+                  aria-label="Theme: auto (click for light mode)" title="Theme: auto, click for light">
             <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-sun"/></svg>
             <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-moon"/></svg>
             <svg class="theme-icon-auto" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-auto"/></svg>
@@ -277,7 +271,6 @@
     <div class="panel-head glance-head">
       <div class="panel-head-main">
         <h3 class="panel-title">Today at a glance</h3>
-        <p class="panel-subtitle" id="glanceSub">live summary</p>
       </div>
       <span class="glance-live"><span class="dot live" id="glanceDot"></span><span id="glanceState">Live</span></span>
     </div>
@@ -512,7 +505,6 @@
         </div>
         <div class="panel-foot">
           <button class="export-link" id="csvBtn" type="button" title="Download daily energy as CSV">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg>
             Export CSV
           </button>
         </div>
@@ -763,7 +755,7 @@
               <dd id="tempRecord">–</dd>
             </div>
           </dl>
-          <p class="insight-sub" id="tempLabel">inverter heatsink sensor · not ambient air</p>
+          <p class="insight-sub" id="tempLabel">Inverter heatsink sensor</p>
           <p class="insight-sub" id="tempNote" hidden></p>
         </div>
         <div class="chart-holder small">
@@ -779,7 +771,7 @@
 
   </main>
 
-  <footer>Solar Dashboard · Made with ❤️ & AI</footer>
+  <footer>Solar Dashboard</footer>
 </div>
 
 <!-- ================= Floating view dock (all breakpoints) ================= -->

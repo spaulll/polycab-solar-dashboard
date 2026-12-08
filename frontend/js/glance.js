@@ -155,7 +155,6 @@ function syncState(){
   const conn = text('connText').toLowerCase();
   const dot = $('glanceDot');
   const label = $('glanceState');
-  const sub = $('glanceSub');
   if(!label) return;
   // The badge stays a short state — raw transport errors ("read error —
   // retrying") never leak into it; they already surface in the topbar pill.
@@ -175,17 +174,6 @@ function syncState(){
   if(dot) dot.className = cls;
   const tdot = $('statsToggleDot');
   if(tdot) tdot.className = cls;
-  if(sub){
-    if(night){
-      const rise = getNextSunrise();
-      const clock = rise && !Number.isNaN(rise.getTime())
-        ? fmtClock(rise.toISOString()) : null;
-      sub.textContent = clock
-        ? `inverter asleep · resumes ${clock}` : 'inverter asleep · resumes at sunrise';
-    }else{
-      sub.textContent = 'live summary';
-    }
-  }
   // "Today" keeps its meaning across sunset: still accumulating by day,
   // a finished total overnight.
   const todaySub = $('glanceTodaySub');
