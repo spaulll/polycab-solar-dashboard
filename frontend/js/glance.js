@@ -5,9 +5,10 @@
 // guarded -- missing sources keep their placeholder.
 
 import { fetchPeakProduction, fetchGenerationSummary } from './api.js';
-import { fmtClock, localDayKey } from './format.js';
+import { fmt, fmtClock, localDayKey } from './format.js';
 import { state } from './state.js';
 import { getNextSunrise } from './sun.js';
+import { latestReading } from './ui.js';
 
 const $ = id => document.getElementById(id);
 
@@ -71,25 +72,28 @@ function splitPeak(s){
 
 function syncNumbers(){
   const night = state.nightMode;
-  const solar = text('statSolar');
-  const today = text('statToday');
+  // Glance reads the shared latest reading (ui.js), not duplicated tile DOM —
+  // the strip no longer hosts these metrics.
+  const r = latestReading();
+  const solar = (r && r.Solar_Input != null) ? Number(r.Solar_Input) : null;
+  const today = (r && r.E_Today != null) ? Number(r.E_Today) : null;
   // Overnight there is no live output: never mirror a stale afternoon
   // wattage as "Now". The gauge already parks on '–' the same way.
   if(night){
     setText('glanceNow', '–');
-  }else if(solar && solar !== '–'){
-    setText('glanceNow', solar);
+  }else if(solar !== null){
+    setText('glanceNow', fmt(solar, 0));
   }
-  if(today && today !== '–') setText('glanceToday', today);
+  if(today !== null) setText('glanceToday', fmt(today, 2));
 
   // Collapsed-strip summary keeps the key numbers glanceable. Overnight it
   // names the state instead of implying a live wattage.
   const sum = $('statsToggleSummary');
   if(sum){
-    if(!night && solar && solar !== '–' && today && today !== '–'){
-      sum.textContent = `${solar} W · ${today} kWh today`;
-    }else if(night && today && today !== '–'){
-      sum.textContent = `asleep · ${today} kWh today`;
+    if(!night && solar !== null && today !== null){
+      sum.textContent = `${fmt(solar, 0)} W · ${fmt(today, 2)} kWh today`;
+    }else if(night && today !== null){
+      sum.textContent = `asleep · ${fmt(today, 2)} kWh today`;
     }else{
       sum.textContent = '';
     }
@@ -98,7 +102,7 @@ function syncNumbers(){
   // Peak: pinned to today. Live readings fold in instantly; the server
   // value refreshes on a slow tick. Only if neither exists (offline boot),
   // mirror the Insights peak as a last resort.
-  const nowW = parseNum(solar);
+  const nowW = solar;
   if(nowW !== null && (todayPeakW === null || nowW > todayPeakW)) todayPeakW = nowW;
   if(todayPeakW !== null){
     setText('glancePeak', String(Math.round(todayPeakW)));
@@ -189,7 +193,7 @@ export function initGlance(){
   // today's numbers before the first reading of the new day.
   const onDateChange = () => {
     todayPeakW = null;
-    for(const id of ['glanceToday', 'glancePeak', 'statToday']){
+    for(const id of ['glanceToday', 'glancePeak']){
       const node = $(id);
       if(node) node.textContent = '–';
     }
@@ -201,8 +205,8 @@ export function initGlance(){
     syncState();
   };
   window.addEventListener('datechange', onDateChange);
-  // Live stats update via textContent swaps (no events), so observe them.
-  const watch = ['statSolar', 'statToday', 'insightPeakValue', 'modeText', 'connText'];
+  // Live state updates via textContent swaps (no events), so observe them.
+  const watch = ['insightPeakValue', 'modeText', 'connText'];
   const obs = new MutationObserver(() => { syncNumbers(); syncState(); });
   for(const id of watch){
     const el = $(id);

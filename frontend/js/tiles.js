@@ -10,11 +10,8 @@ const WINDOW_MS = 30 * 60 * 1000;
 // One sparkline per tile; the metric comes from data-spark on the .spark
 // element (the Grid V/A card tracks current -- the live-er of the two).
 const TILES = [
-  'Solar_Input',
   'L1_Current',
-  'Inverter_Power',
   'Temperature',
-  'E_Today',
 ];
 
 const holders = new Map();  // metric -> container element

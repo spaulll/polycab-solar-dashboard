@@ -2689,9 +2689,11 @@ footer{
   .sun-arc-countdown{ margin-top: -100.5px; }
 
   /* --- Live stat strip: 2-up, tighter padding, value size that keeps the
-          longest realistic readings on one line at 320px --- */
+          longest realistic readings on one line at 320px. The lifetime card
+          (last) takes the full row so the 3-tile strip leaves no gap. --- */
   .stats{ grid-template-columns: repeat(2, 1fr); }
   .stat-card{ padding: 12px 14px; }
+  .stat-card:last-child{ grid-column: 1 / -1; }
   .stat-value{ font-size: 20px; }
 
   /* --- Output gauge + mood: keep the pair side by side, just cap the

@@ -67,25 +67,32 @@ function setNightText(text){
 
 const NIGHT_TEXT_DEFAULT = 'Inverter is asleep. Waiting for sunrise…';
 
+// The glance hero owns Now/Today/Peak; the Live strip holds only the raw
+// readings not shown there (grid, temperature, lifetime). `lastReading` is
+// the shared copy of the latest applied reading for consumers like glance.
+let lastReading = null;
+
 function updateStatCards(d){
-  tweenNumber(el('statSolar'), d.Solar_Input, 0);
+  lastReading = d;
   // Both grid metrics on one line: "218.5 V / 2.14 A".
   tweenNumber(el('statGridV'), d.L1_Voltage, 1);
   tweenNumber(el('statGridA'), d.L1_Current, 2);
-  tweenNumber(el('statInvPower'), d.Inverter_Power, 0);
   tweenNumber(el('statTemp'), d.Temperature, 0);
-  tweenNumber(el('statToday'), d.E_Today, 2);
   tweenNumber(el('statLifetime'), d.E_Total, 1);
 }
 
 // Overnight the inverter holds no live output: park the live-only tiles on
 // '–' so a stale afternoon wattage can't read as "Now". Energy totals
-// (today/lifetime finals) are kept — they remain the day's honest result.
+// (lifetime finals) are kept — they remain the day's honest result.
 function clearLiveReadings(){
-  for(const id of ['statSolar', 'statGridV', 'statGridA', 'statInvPower', 'statTemp']){
+  for(const id of ['statGridV', 'statGridA', 'statTemp']){
     const node = el(id);
     if(node) tweenNumber(node, undefined, 0);
   }
+}
+
+function latestReading(){
+  return lastReading;
 }
 
 function dimStatCards(dim){
@@ -278,4 +285,5 @@ export {
   setLastUpdated,
   setInverterStatus,
   renderGenerationSummary,
+  latestReading,
 };
