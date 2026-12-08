@@ -643,7 +643,7 @@ body.booting :is(.stat-value .unit, .gen-value .unit, .gauge-watts .unit){ visib
 .gen-value{
   margin: 4px 0 0;
   font-family: var(--mono);
-  font-size: clamp(15px, 1.5vw, 19px);
+  font-size: clamp(15px, 1.35vw, 17px);
   font-weight: 600;
   line-height: 1;
   color: var(--text);
@@ -652,6 +652,23 @@ body.booting :is(.stat-value .unit, .gen-value .unit, .gauge-watts .unit){ visib
 }
 
 .gen-value.accent{ color: var(--accent); }
+
+/* Today is the strip's primary figure: one card with real weight, the rest
+   stay quiet beside it. */
+.gen-card.primary{
+  padding: 18px 20px;
+}
+.gen-card.primary .gen-label{
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+.gen-card.primary .gen-value{
+  font-size: clamp(26px, 2.8vw, 36px);
+  margin-top: 8px;
+}
+.gen-card.primary .gen-sub{
+  font-size: 12px;
+}
 
 .gen-value .unit{
   font-size: 11px;
@@ -3283,7 +3300,7 @@ body{
 }
 
 .gen-label{ font-size: 11px; }
-.gen-value{ font-family: var(--display); font-size: clamp(17px, 1.6vw, 21px); font-weight: 700; letter-spacing: -0.01em; }
+.gen-value{ font-family: var(--display); font-size: clamp(15px, 1.35vw, 17px); font-weight: 700; letter-spacing: -0.01em; }
 
 /* Sun card: roomier, hero numeral in display face */
 .sun-arc-card{ border-radius: var(--radius); padding: 20px 20px 22px; }
