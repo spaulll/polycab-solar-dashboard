@@ -23,6 +23,34 @@ const PEAK_REFRESH_MS = 5 * 60 * 1000;
 let plantKwp = null;
 let lastCapacityFetch = 0;
 
+// Fallback for the glance's "Today" figure: the live reading carries
+// E_Today, but after a night-time restart there is no live reading until
+// sunrise, so the card would stay blank all night. Fall back to the DB
+// generation summary (same source as the Trends KPI strip), guarded by the
+// local day key so yesterday's final never lingers into the new day.
+let summaryToday = null; // { key, kwh }
+let lastSummaryTodayFetch = 0;
+const SUMMARY_TODAY_REFRESH_MS = 60 * 1000;
+
+async function refreshSummaryToday(){
+  const now = Date.now();
+  if(now - lastSummaryTodayFetch < SUMMARY_TODAY_REFRESH_MS) return;
+  lastSummaryTodayFetch = now;
+  try{
+    const summary = await fetchGenerationSummary();
+    const kwh = summary?.today;
+    if(kwh !== null && kwh !== undefined){
+      const n = Number(kwh);
+      if(Number.isFinite(n)){
+        summaryToday = { key: localDayKey(new Date()), kwh: n };
+        syncNumbers();
+        return;
+      }
+    }
+    summaryToday = null;
+  }catch(e){ /* keep the last known fallback; retry next slot */ }
+}
+
 async function refreshTodayPeak(){
   try{
     const peak = await fetchPeakProduction('today');
@@ -76,7 +104,13 @@ function syncNumbers(){
   // the strip no longer hosts these metrics.
   const r = latestReading();
   const solar = (r && r.Solar_Input != null) ? Number(r.Solar_Input) : null;
-  const today = (r && r.E_Today != null) ? Number(r.E_Today) : null;
+  let today = (r && r.E_Today != null) ? Number(r.E_Today) : null;
+  // No live reading (e.g. night-time restart): fall back to today's
+  // generation summary, but only for the current local solar day.
+  if(today === null && summaryToday && summaryToday.key === localDayKey(new Date())){
+    today = summaryToday.kwh;
+  }
+  if(today === null) refreshSummaryToday();
   // Overnight there is no live output: never mirror a stale afternoon
   // wattage as "Now". The gauge already parks on '–' the same way.
   if(night){
@@ -193,6 +227,7 @@ export function initGlance(){
   // today's numbers before the first reading of the new day.
   const onDateChange = () => {
     todayPeakW = null;
+    summaryToday = null;
     for(const id of ['glanceToday', 'glancePeak']){
       const node = $(id);
       if(node) node.textContent = '–';
@@ -228,4 +263,5 @@ export function initGlance(){
   }, 5000);
   refreshTodayPeak();
   refreshCapacity();
+  refreshSummaryToday();
 }
