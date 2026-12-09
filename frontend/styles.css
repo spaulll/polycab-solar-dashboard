@@ -3548,6 +3548,9 @@ footer{
 /* Collapsible live readings: shut by default so the chart stays in view.
    The toggle carries a live mini-summary; the grid opens below it. */
 .stats-wrap{ margin: 16px 0; }
+/* Daytime-only: at night the section is hidden entirely (no live values
+   exist to show). Toggled via .night by glance.js syncState(). */
+.stats-wrap.night{ display: none; }
 .stats{ margin-bottom: 0; }
 .stats[hidden]{ display: none; }
 .stats-toggle{

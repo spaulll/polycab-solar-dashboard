@@ -216,6 +216,11 @@ function syncState(){
   // a finished total overnight.
   const todaySub = $('glanceTodaySub');
   if(todaySub) todaySub.textContent = night ? 'final' : 'energy so far';
+  // Live Readings section is daytime-only: at night it carries no live
+  // values, so hide the whole card (toggle + grid) instead of showing an
+  // empty strip.
+  const statsWrap = document.querySelector('.stats-wrap');
+  if(statsWrap) statsWrap.classList.toggle('night', night);
 }
 
 export function initGlance(){
