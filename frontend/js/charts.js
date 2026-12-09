@@ -117,7 +117,7 @@ let themeColors = CHART_THEMES.dark;
 // ---------- Chart.js defaults ----------
 function setChartDefaults(c){
   Chart.defaults.color = c.text;
-  Chart.defaults.font.family = "'Inter', ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, Menlo, monospace";
+  Chart.defaults.font.family = "'IBM Plex Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, Menlo, monospace";
   Chart.defaults.font.size = 12;
   // One tooltip skin for every chart: quiet panel card with hairline border.
   Chart.defaults.plugins.tooltip.cornerRadius = 6;
