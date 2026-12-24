@@ -184,6 +184,8 @@
       </div>
     </div>
 
+    <div class="mobile-utility-slot" aria-label="Live status"></div>
+
     <nav class="tabbar" aria-label="Dashboard views">
       <button data-nav="live" type="button" aria-label="Live view">
         <span class="nav-index">01</span>
@@ -222,18 +224,22 @@
         <h1 id="viewTitle">Energy in motion.</h1>
         <p id="viewSubtitle">A real-time portrait of your roof, inverter, and the day above.</p>
       </div>
+      <div class="desktop-utility-slot">
       <div class="topbar-right">
-        <span class="pill updated" id="lastUpdated" title="Waiting for first reading">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
-          <span id="lastUpdatedText">no data</span>
-        </span>
-        <span class="pill" id="modePill" title="Day / night mode">
-          <span class="dot" id="modeDot"></span><span id="modeText" class="pill-label">—</span>
-        </span>
+        <div class="temporal-group">
+          <span class="pill updated" id="lastUpdated" title="Waiting for first reading">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
+            <span id="lastUpdatedText">no data</span>
+          </span>
+          <span class="pill" id="modePill" title="Day / night mode">
+            <span class="dot" id="modeDot"></span><span id="modeText" class="pill-label">—</span>
+          </span>
+        </div>
         <button class="weather-chip" id="weatherChip" title="Weather" aria-haspopup="dialog" aria-expanded="false">
           <span class="weather-icon" id="weatherIcon"></span>
           <span class="weather-temp" id="weatherTemp">–°</span>
         </button>
+      </div>
       </div>
     </header>
 

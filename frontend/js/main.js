@@ -35,6 +35,26 @@ import { initReveals } from './motion.js';
 import { toast } from './toast.js';
 import { initPullToRefresh } from './pullRefresh.js';
 
+// ---------- Responsive header utilities ----------
+// The status controls keep their original live nodes and IDs. On phones the
+// same DOM is moved beside the theme control; on wider screens it returns to
+// the editorial page header. This avoids duplicate state or mirrored labels.
+function initResponsiveHeader(){
+  const utilities = document.querySelector('.topbar-right');
+  const desktopSlot = document.querySelector('.desktop-utility-slot');
+  const mobileSlot = document.querySelector('.mobile-utility-slot');
+  const mobile = matchMedia('(max-width: 620px)');
+  if(!utilities || !desktopSlot || !mobileSlot) return;
+
+  const place = () => {
+    const target = mobile.matches ? mobileSlot : desktopSlot;
+    if(utilities.parentElement !== target) target.appendChild(utilities);
+  };
+  place();
+  if(mobile.addEventListener) mobile.addEventListener('change', place);
+  else mobile.addListener(place);
+}
+
 // ---------- View switching ----------
 // The router owns which view is current; this layer applies it to the DOM.
 // Inactive views go display:none (no offscreen chart work). When the
@@ -543,6 +563,9 @@ function refreshLive(){
 (async function init(){
   document.body.classList.add('booting');
   try{
+    // Place live utility controls in the correct responsive header before
+    // any state text arrives, preventing a visible jump after first paint.
+    initResponsiveHeader();
     // Router first: the restored/deep-linked view becomes active before any
     // data loads, so charts render straight into visible containers.
     document.querySelectorAll('[data-nav]').forEach(b =>

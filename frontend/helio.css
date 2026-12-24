@@ -266,6 +266,9 @@ button, input, select { font: inherit; }
   color: var(--dim);
   font-size: clamp(12px, 1.05vw, 14px);
 }
+.desktop-utility-slot { display: contents; }
+.mobile-utility-slot { display: none; }
+.temporal-group { display: flex; align-items: center; gap: 8px; }
 .topbar-right {
   display: flex;
   align-items: center;
@@ -674,20 +677,34 @@ select, .date-range input[type="date"] {
 .impact-workbench .meta-list, .impact-workbench .meta-row { border-color: rgba(23,32,12,.18); }
 .impact-workbench .meta-row dt, .impact-workbench .meta-row dd { color: #17200c; }
 .efficiency-workbench {
-  grid-column: 1 / -1;
+  grid-column: span 5;
+  display: flex;
+  flex-direction: column;
   border-radius: 32px 32px 12px 32px;
 }
-.efficiency-workbench .panel-body { min-height: 0; display: grid; }
-.efficiency-workbench .insight-triptych { width: 100%; }
-.temperature-workbench {
-  grid-column: 1 / -1;
+.efficiency-workbench .panel-body {
+  min-height: 0;
+  flex: 1;
   display: grid;
-  grid-template-columns: minmax(250px, .65fr) minmax(0, 1.35fr);
+  align-items: center;
+}
+.efficiency-workbench .insight-triptych { width: 100%; }
+.efficiency-workbench .insight { padding-right: 16px; }
+.efficiency-workbench .insight + .insight { padding-left: 16px; }
+.efficiency-workbench .insight-value {
+  font-size: clamp(26px, 2.35vw, 36px);
+  white-space: nowrap;
+}
+.temperature-workbench {
+  grid-column: span 7;
+  display: grid;
+  grid-template-columns: minmax(175px, .55fr) minmax(0, 1.45fr);
   grid-template-areas: "head head" "summary chart";
   border-radius: 12px 32px 32px 32px;
 }
 .temperature-workbench .panel-head { grid-area: head; }
 .temperature-workbench .thermal-summary { grid-area: summary; align-self: stretch; border-right: 1px solid var(--line); }
+.temperature-workbench .meta-row dd { white-space: nowrap; overflow-wrap: normal; }
 .temperature-workbench .chart-holder { grid-area: chart; width: 100%; }
 .insight-triptych {
   display: grid;
@@ -755,6 +772,12 @@ footer {
 }
 
 /* Tablet and phone application shell */
+@media (max-width: 1050px) and (min-width: 861px) {
+  .efficiency-workbench,
+  .temperature-workbench { grid-column: 1 / -1; }
+  .temperature-workbench { grid-template-columns: minmax(190px, .55fr) minmax(0, 1.45fr); }
+}
+
 @media (max-width: 860px) {
   .app-shell { display: block; }
   .app-sidebar {
@@ -858,8 +881,44 @@ footer {
   .topbar { margin-bottom: 20px; padding-bottom: 18px; flex-direction: column; gap: 18px; }
   .view-heading h1 { margin-top: 5px; font-size: clamp(34px, 11vw, 46px); }
   .view-heading p { font-size: 12px; }
-  .topbar-right { width: 100%; justify-content: flex-start; }
-  .pill, .weather-chip { min-height: 32px; padding: 6px 10px; font-size: 9px; }
+  .app-sidebar { gap: 8px; }
+  .mobile-utility-slot {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+  .desktop-utility-slot { display: none; }
+  .mobile-utility-slot .topbar-right {
+    width: auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .mobile-utility-slot .temporal-group {
+    min-width: 0;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  .mobile-utility-slot .temporal-group .pill {
+    min-height: 32px;
+    padding: 5px 7px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .mobile-utility-slot #modePill { border-left: 1px solid var(--line); }
+  .mobile-utility-slot .weather-chip {
+    min-height: 32px;
+    padding: 5px 8px;
+    flex: none;
+  }
+  .sidebar-foot { margin-left: 0; }
+  .pill, .weather-chip { font-size: 9px; }
   .live-command-grid, .live-signal-column { gap: 10px; }
   .solar-command {
     min-height: 390px;
@@ -907,7 +966,23 @@ footer {
   .insight-triptych { grid-template-columns: minmax(0,1fr); }
   .efficiency-workbench .panel-body { min-height: 0; display: grid; }
   .temperature-workbench { display: block; }
-  .temperature-workbench .thermal-summary { border-right: 0; }
+  .temperature-workbench .thermal-summary { border-right: 0; padding-bottom: 0; }
+  .temperature-workbench .thermal-summary .meta-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .temperature-workbench .thermal-summary .meta-row {
+    min-width: 0;
+    padding: 4px 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .temperature-workbench .thermal-summary .meta-row:first-child { padding-left: 0; }
+  .temperature-workbench .thermal-summary .meta-row:last-child { padding-right: 0; border-right: 0; }
+  .temperature-workbench .chart-holder { height: 250px; }
   .insight-triptych .insight, .insight-triptych .insight + .insight {
     padding: 16px 0;
     border-right: 0;
@@ -924,6 +999,10 @@ footer {
 
 @media (max-width: 380px) {
   .brand-text span { display: none; }
+  .mobile-utility-slot .updated svg { display: none; }
+  .mobile-utility-slot .temporal-group .pill { padding-inline: 6px; }
+  .mobile-utility-slot #modeText { display: none; }
+  .mobile-utility-slot .weather-chip { padding-inline: 7px; }
   .glance-item { padding-inline: 7px; }
   .glance-value { font-size: 18px; }
   .tabbar button { width: auto; }
