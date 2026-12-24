@@ -1215,3 +1215,188 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .view.active { animation: none; }
 }
+
+/* ==========================================================================
+   Liquid motion and optical depth
+   Slow transform-only ambience, one-shot blur entrances, and selective
+   glass. Primary data stays crisp; reduced-motion disables every layer.
+   ========================================================================== */
+:root {
+  --glass-surface: color-mix(in srgb, var(--panel) 76%, transparent);
+  --glass-control: color-mix(in srgb, var(--panel-2) 72%, transparent);
+  --liquid-shadow: 0 22px 60px rgba(0, 0, 0, .22);
+}
+[data-theme="light"] {
+  --glass-surface: color-mix(in srgb, var(--panel) 82%, transparent);
+  --glass-control: color-mix(in srgb, var(--panel-2) 78%, transparent);
+  --liquid-shadow: 0 22px 54px rgba(43, 55, 34, .12);
+}
+
+.app-shell { position: relative; isolation: isolate; overflow-x: clip; }
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: -24vh -18vw;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .48;
+  background:
+    radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--accent) 13%, transparent) 0 8%, transparent 30%),
+    radial-gradient(circle at 76% 26%, color-mix(in srgb, var(--steel) 12%, transparent) 0 9%, transparent 31%),
+    radial-gradient(circle at 60% 82%, color-mix(in srgb, var(--accent) 9%, transparent) 0 7%, transparent 28%);
+  filter: blur(74px);
+  transform: translate3d(-2%, -1%, 0) scale(1.03);
+  will-change: transform;
+  animation: liquid-ambient 24s cubic-bezier(.45, .05, .25, 1) infinite alternate;
+}
+[data-theme="light"] .app-shell::before { opacity: .28; }
+.app-workspace { position: relative; z-index: 1; }
+
+@keyframes liquid-ambient {
+  0% { transform: translate3d(-2%, -1%, 0) scale(1.03) rotate(-1deg); }
+  45% { transform: translate3d(2%, 1.5%, 0) scale(1.07) rotate(1deg); }
+  100% { transform: translate3d(-.5%, 3%, 0) scale(1.04) rotate(-.5deg); }
+}
+
+@media (min-width: 621px) {
+  .app-sidebar {
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    backdrop-filter: blur(24px) saturate(120%);
+  }
+}
+.topbar-right .pill,
+.topbar-right .weather-chip,
+.theme-toggle,
+.range-toggle,
+.date-range input[type="date"],
+select {
+  background-color: var(--glass-control);
+  backdrop-filter: blur(14px) saturate(120%);
+}
+@media (max-width: 860px) {
+  .tabbar {
+    background-color: color-mix(in srgb, var(--panel) 78%, transparent);
+    backdrop-filter: blur(20px) saturate(130%);
+  }
+}
+
+.solar-command,
+.output-command {
+  isolation: isolate;
+  overflow: hidden;
+}
+.solar-command::after,
+.output-command::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  filter: blur(46px);
+  opacity: .46;
+  pointer-events: none;
+  will-change: transform;
+}
+.solar-command::after {
+  top: -145px;
+  left: 5%;
+  animation: liquid-solar 13s cubic-bezier(.45, .05, .25, 1) infinite alternate;
+}
+.output-command::before {
+  right: -135px;
+  bottom: -145px;
+  width: 210px;
+  height: 210px;
+  opacity: .3;
+  animation: liquid-output 11s cubic-bezier(.45, .05, .25, 1) infinite alternate;
+}
+.output-command > * { position: relative; z-index: 2; }
+
+@keyframes liquid-solar {
+  from { transform: translate3d(-8%, 0, 0) scale(.9); }
+  to { transform: translate3d(175%, 28%, 0) scale(1.18); }
+}
+@keyframes liquid-output {
+  from { transform: translate3d(0, 0, 0) scale(.9); }
+  to { transform: translate3d(-48%, -42%, 0) scale(1.18); }
+}
+
+.view.active { animation: liquid-view-in 480ms cubic-bezier(.22, 1, .36, 1) both; }
+.view.active > .live-command-grid,
+.view.active > .generation-mosaic,
+.view.active > .insights-bento {
+  animation: liquid-surface-in 560ms cubic-bezier(.22, 1, .36, 1) 30ms both;
+}
+.view.active > .power-story,
+.view.active > .archive-grid {
+  animation: liquid-surface-in 620ms cubic-bezier(.22, 1, .36, 1) 90ms both;
+}
+.view.active > .stats-wrap,
+.view.active > .year-ledger {
+  animation: liquid-surface-in 660ms cubic-bezier(.22, 1, .36, 1) 150ms both;
+}
+@keyframes liquid-view-in {
+  from { opacity: 0; filter: blur(9px); }
+  to { opacity: 1; filter: blur(0); }
+}
+@keyframes liquid-surface-in {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.992); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+:is(.panel, .solar-command, .output-command, .system-command, .gen-card, .stat-card, .system-ledger) {
+  transition:
+    transform 300ms cubic-bezier(.22, 1, .36, 1),
+    border-color 260ms ease,
+    box-shadow 300ms cubic-bezier(.22, 1, .36, 1),
+    background-color 260ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.panel, .solar-command, .output-command, .system-command, .gen-card, .stat-card, .system-ledger):hover {
+    transform: translate3d(0, -2px, 0);
+    border-color: var(--line-strong);
+    box-shadow: var(--liquid-shadow);
+  }
+  .tabbar button.active svg { filter: drop-shadow(0 0 7px var(--accent-line)); }
+}
+.tabbar button.active {
+  box-shadow: inset 0 0 0 1px var(--accent-line), 0 10px 28px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.weather-card {
+  opacity: .72;
+  filter: blur(10px);
+  transition:
+    transform 440ms cubic-bezier(.22, 1, .36, 1),
+    opacity 260ms ease,
+    filter 360ms cubic-bezier(.22, 1, .36, 1);
+}
+.weather-overlay.open .weather-card { opacity: 1; filter: blur(0); }
+.toast {
+  background: var(--glass-surface);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+
+@media (max-width: 620px) {
+  .app-shell::before { opacity: .34; filter: blur(58px); }
+  .solar-command::after { opacity: .34; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell::before,
+  .solar-command::after,
+  .output-command::before { animation: none !important; }
+  .view.active,
+  .view.active > *,
+  .weather-card,
+  .weather-overlay.open .weather-card {
+    animation: none !important;
+    transition-duration: .01ms !important;
+    filter: none !important;
+  }
+  :is(.panel, .solar-command, .output-command, .system-command, .gen-card, .stat-card, .system-ledger):hover {
+    transform: none;
+  }
+}
