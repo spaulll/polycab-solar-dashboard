@@ -949,7 +949,7 @@ footer {
   .chart-holder { height: 250px; padding: 12px 10px 14px; }
   .chart-holder.small { height: 220px; }
   .stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .stat-card:last-child { grid-column: 1 / -1; }
+  .stat-card:last-child { grid-column: auto; }
   .generation-mosaic {
     grid-template-columns: repeat(2, minmax(0,1fr));
     grid-template-areas: "today today" "yesterday week" "month year" "lifetime lifetime";
