@@ -42,11 +42,38 @@ import { initPullToRefresh } from './pullRefresh.js';
 // as a transition; otherwise it's an instant class toggle backed by the
 // CSS slide-fade on .view.active.
 
+const VIEW_COPY = {
+  live: {
+    kicker: 'Live system',
+    title: 'Energy in motion.',
+    subtitle: 'A real-time portrait of your roof, inverter, and the day above.',
+  },
+  trends: {
+    kicker: 'Generation archive',
+    title: 'What the roof made.',
+    subtitle: 'Daily harvests, seasonal patterns, and the long arc of production.',
+  },
+  insights: {
+    kicker: 'Performance studio',
+    title: 'Read between the watts.',
+    subtitle: 'Yield, efficiency, savings, and thermal behavior in one focused workspace.',
+  },
+};
+
 function setViewActive(view){
   document.querySelectorAll('.view').forEach(s =>
     s.classList.toggle('active', s.dataset.view === view));
   document.querySelectorAll('[data-nav]').forEach(b =>
     b.classList.toggle('active', b.dataset.nav === view));
+
+  const copy = VIEW_COPY[view];
+  if(copy){
+    document.getElementById('viewKicker').textContent = copy.kicker;
+    document.getElementById('viewTitle').textContent = copy.title;
+    document.getElementById('viewSubtitle').textContent = copy.subtitle;
+    document.title = `${copy.title} — Helio`;
+  }
+
   // Lets visual widgets (e.g. sliding range indicators) re-measure now
   // that their containers left display:none.
   window.dispatchEvent(new CustomEvent('viewchange', { detail: view }));

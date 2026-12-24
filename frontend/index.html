@@ -5,23 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Helio — Solar Energy</title>
 <script>
-  // Apply the theme before the stylesheet loads so there is no flash.
-  // Preference ('light' | 'dark' | 'auto') wins; missing/invalid means
-  // 'auto' (follow the OS). data-theme-mode keeps the preference for the
-  // toggle icon, data-theme keeps the resolved light/dark for styling.
-  (function(){
-    var pref = null;
-    try { pref = localStorage.getItem('theme'); } catch(e){}
-    if(pref !== 'light' && pref !== 'dark' && pref !== 'auto'){
-      pref = 'auto';
-    }
-    var resolved = pref;
-    if(pref === 'auto'){
-      resolved = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-    }
-    document.documentElement.setAttribute('data-theme-mode', pref);
-    document.documentElement.setAttribute('data-theme', resolved);
-  })();
+(function(){
+  var pref = null;
+  try { pref = localStorage.getItem('theme'); } catch(e){}
+  if(pref !== 'light' && pref !== 'dark' && pref !== 'auto') pref = 'auto';
+  var resolved = pref;
+  if(pref === 'auto') resolved = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme-mode', pref);
+  document.documentElement.setAttribute('data-theme', resolved);
+})();
 </script>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
@@ -36,10 +28,6 @@
 </head>
 <body>
 
-<!-- ================= Icon sprite =================
-     One 24px grid, 1.5px strokes, referenced everywhere via <use>.
-     Weather glyphs keep their 1.4px heritage stroke inside wi-* symbols;
-     everything else draws on the shared instrument grid. -->
 <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
     <symbol id="i-brand-sun" viewBox="0 0 24 24">
@@ -186,634 +174,226 @@
   </defs>
 </svg>
 
-<div class="wrap">
-
-  <!-- ================= Topbar ================= -->
-  <header class="topbar">
+<div class="app-shell">
+  <aside class="app-sidebar">
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-brand-sun"/></svg>
       <div class="brand-text">
-        <h1>Helio</h1>
-        <span class="brand-sub">home solar intelligence</span>
+        <strong>Helio</strong>
+        <span>Solar OS</span>
       </div>
     </div>
 
-    <div class="topbar-right">
-      <span class="pill updated" id="lastUpdated" title="Waiting for first reading">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
-        <span id="lastUpdatedText">no data</span>
-      </span>
-      <div class="topbar-status">
-        <span class="pill" title="Data link">
-          <span class="dot down" id="connDot"></span><span id="connText" class="pill-label">connecting…</span>
+    <nav class="tabbar" aria-label="Dashboard views">
+      <button data-nav="live" type="button" aria-label="Live view">
+        <span class="nav-index">01</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg>
+        <span class="nav-copy">Live</span>
+      </button>
+      <button data-nav="trends" type="button" aria-label="History view">
+        <span class="nav-index">02</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trend"/></svg>
+        <span class="nav-copy">Archive</span>
+      </button>
+      <button data-nav="insights" type="button" aria-label="Insights view">
+        <span class="nav-index">03</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-compass"/></svg>
+        <span class="nav-copy">Studio</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="sidebar-link pill" title="Data link">
+        <span class="dot down" id="connDot"></span>
+        <span id="connText">connecting…</span>
+      </div>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Theme: auto (click for light mode)" title="Theme: auto, click for light">
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-sun"/></svg>
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-moon"/></svg>
+        <svg class="theme-icon-auto" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-auto"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <div class="app-workspace">
+    <header class="topbar">
+      <div class="view-heading">
+        <span class="view-kicker" id="viewKicker">Live system</span>
+        <h1 id="viewTitle">Energy in motion.</h1>
+        <p id="viewSubtitle">A real-time portrait of your roof, inverter, and the day above.</p>
+      </div>
+      <div class="topbar-right">
+        <span class="pill updated" id="lastUpdated" title="Waiting for first reading">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
+          <span id="lastUpdatedText">no data</span>
         </span>
         <span class="pill" id="modePill" title="Day / night mode">
           <span class="dot" id="modeDot"></span><span id="modeText" class="pill-label">—</span>
         </span>
-        <div class="topbar-actions">
-          <button class="weather-chip" id="weatherChip" title="Weather"
-                  aria-haspopup="dialog" aria-expanded="false">
-            <span class="weather-icon" id="weatherIcon"></span>
-            <span class="weather-temp" id="weatherTemp">–°</span>
-          </button>
-          <button class="theme-toggle" id="themeToggle" type="button"
-                  aria-label="Theme: auto (click for light mode)" title="Theme: auto, click for light">
-            <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-sun"/></svg>
-            <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-moon"/></svg>
-            <svg class="theme-icon-auto" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-auto"/></svg>
-          </button>
+        <button class="weather-chip" id="weatherChip" title="Weather" aria-haspopup="dialog" aria-expanded="false">
+          <span class="weather-icon" id="weatherIcon"></span>
+          <span class="weather-temp" id="weatherTemp">–°</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="views" id="views">
+      <section class="view active" data-view="live">
+        <div class="night-banner" id="nightBanner">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"/></svg>
+          <span id="nightText">Inverter is asleep. Waiting for sunrise…</span>
         </div>
-      </div>
-    </div>
-  </header>
 
-  <!-- ================= Views ================= -->
-  <main class="views" id="views">
-
-  <!-- ============ Live view: now-moments + today's chart + status ============ -->
-  <section class="view active" data-view="live">
-
-  <!-- ================= Night banner ================= -->
-  <div class="night-banner" id="nightBanner">
-    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"/></svg>
-    <span id="nightText">Inverter is asleep. Waiting for sunrise…</span>
-  </div>
-
-  <!-- Live hero: sun dial beside the at-a-glance summary (dial first on phones) -->
-  <div class="live-hero">
-
-  <!-- ================= Sun path ================= -->
-  <div class="sun-arc-card" id="sunArcCard">
-    <div class="sky" aria-hidden="true">
-      <span class="sky-cloud c1"></span>
-      <span class="sky-cloud c2"></span>
-      <span class="sky-cloud c3"></span>
-    </div>
-    <div class="sun-arc-plot" id="sunArcPlot" role="img" aria-label="Today's sun path"></div>
-    <div class="sun-arc-countdown">
-      <span class="rail-label" id="sunCountdownLabel">Time to sunset</span>
-      <span class="sun-countdown-value" id="sunCountdown">–</span>
-    </div>
-    <div class="sun-arc-times">
-      <span class="arc-endpoint">
-        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sunrise"/></svg>
-        <span class="rail-value" id="sunNextSunrise">–</span>
-      </span>
-      <span class="arc-sep" aria-hidden="true"></span>
-      <span class="arc-endpoint">
-        <span class="rail-value" id="sunNextSunset">–</span>
-        <svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sunset"/></svg>
-      </span>
-    </div>
-  </div>
-
-  <!-- Today at a glance beside the sun dial (mirrors live stats) -->
-  <div class="panel glance-panel">
-    <div class="panel-head glance-head">
-      <div class="panel-head-main">
-        <h3 class="panel-title">Today at a glance</h3>
-      </div>
-      <span class="glance-live"><span class="dot live" id="glanceDot"></span><span id="glanceState">Live</span></span>
-    </div>
-    <div class="glance-grid">
-      <div class="glance-item">
-        <span class="glance-label">Now</span>
-        <span class="glance-value"><span id="glanceNow">–</span><span class="glance-unit">W</span></span>
-        <span class="glance-sub" id="glanceNowSub">solar input</span>
-      </div>
-      <div class="glance-item">
-        <span class="glance-label">Today</span>
-        <span class="glance-value accent"><span id="glanceToday">–</span><span class="glance-unit">kWh</span></span>
-        <span class="glance-sub" id="glanceTodaySub">energy so far</span>
-      </div>
-      <div class="glance-item">
-        <span class="glance-label">Peak</span>
-        <span class="glance-value"><span id="glancePeak">–</span><span class="glance-unit" id="glancePeakUnit">W</span></span>
-        <span class="glance-sub" id="glancePeakSub">best today</span>
-      </div>
-    </div>
-    <p class="panel-subtitle glance-pace" id="paceTag" hidden></p>
-    <div class="pace-bar" aria-hidden="true"><span id="paceFill"></span></div>
-    <div class="glance-bar" aria-hidden="true"><span id="glanceFill"></span></div>
-  </div>
-
-  </div>
-
-  <!-- Live workspace: today's chart left, gauge + status right -->
-  <div class="layout layout-live">
-
-    <section class="col-main">
-
-      <!-- Power over time -->
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-head-main">
-            <h3 class="panel-title">Power Over Time</h3>
-          </div>
-          <div class="range-toggle" id="rangeToggle">
-            <button data-range="1h">1H</button>
-            <button data-range="today">Today</button>
-            <button data-range="7d">7D</button>
-            <button data-range="all">All</button>
-          </div>
-        </div>
-        <div class="chart-holder">
-          <canvas id="powerChart"></canvas>
-          <div class="chart-msg" id="chartMsg"></div>
-        </div>
-      </div>
-
-    </section>
-
-    <aside class="col-side">
-
-      <!-- Live output: gauge + mood side by side -->
-      <div class="gauge-row">
-        <div class="panel gauge-panel" id="gaugePanel">
-          <div class="panel-body gauge-body">
-            <div class="gauge-dial" id="gaugeDial"></div>
-            <div class="gauge-readout">
-              <p class="gauge-watts"><span class="num" id="gaugeValue">–</span><span class="unit">W</span></p>
-              <p class="gauge-rate" id="gaugeRate">&nbsp;</p>
+        <div class="live-command-grid">
+          <section class="solar-command" id="sunArcCard">
+            <div class="command-label-row">
+              <span class="command-label">Solar day</span>
+              <span class="glance-live"><span class="dot live" id="glanceDot"></span><span id="glanceState">Live</span></span>
             </div>
-          </div>
-        </div>
-        <div class="panel mood-panel" id="gaugeMoodPanel">
-          <div class="panel-body mood-body">
-            <div class="mood-sky" aria-hidden="true">
-              <div class="mood-halo"></div>
-              <div class="mood-stars"></div>
-              <div class="mood-sun">
-                <div class="mood-rays"></div>
-                <div class="mood-rays fast"></div>
-                <div class="mood-orb"></div>
-                <div class="mood-burst"><span></span><span></span></div>
+            <div class="sky" aria-hidden="true"><span class="sky-cloud c1"></span><span class="sky-cloud c2"></span><span class="sky-cloud c3"></span></div>
+            <div class="sun-arc-plot" id="sunArcPlot" role="img" aria-label="Today's sun path"></div>
+            <div class="sun-arc-countdown">
+              <span class="rail-label" id="sunCountdownLabel">Time to sunset</span>
+              <span class="sun-countdown-value" id="sunCountdown">–</span>
+            </div>
+            <div class="sun-arc-times">
+              <span class="arc-endpoint"><svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sunrise"/></svg><span class="rail-value" id="sunNextSunrise">–</span></span>
+              <span class="arc-sep" aria-hidden="true"></span>
+              <span class="arc-endpoint"><span class="rail-value" id="sunNextSunset">–</span><svg class="rail-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sunset"/></svg></span>
+            </div>
+            <div class="glance-grid">
+              <div class="glance-item"><span class="glance-label">Right now</span><span class="glance-value"><span id="glanceNow">–</span><span class="glance-unit">W</span></span><span class="glance-sub" id="glanceNowSub">solar input</span></div>
+              <div class="glance-item"><span class="glance-label">Harvested</span><span class="glance-value accent"><span id="glanceToday">–</span><span class="glance-unit">kWh</span></span><span class="glance-sub" id="glanceTodaySub">energy so far</span></div>
+              <div class="glance-item"><span class="glance-label">High point</span><span class="glance-value"><span id="glancePeak">–</span><span class="glance-unit" id="glancePeakUnit">W</span></span><span class="glance-sub" id="glancePeakSub">best today</span></div>
+            </div>
+            <p class="panel-subtitle glance-pace" id="paceTag" hidden></p>
+            <div class="pace-bar" aria-hidden="true"><span id="paceFill"></span></div>
+            <div class="glance-bar" aria-hidden="true"><span id="glanceFill"></span></div>
+          </section>
+
+          <aside class="live-signal-column">
+            <section class="output-command">
+              <div class="command-label-row"><span class="command-label">Output signal</span><span class="signal-caption">Live AC</span></div>
+              <div class="gauge-row">
+                <div class="gauge-panel" id="gaugePanel">
+                  <div class="gauge-body"><div class="gauge-dial" id="gaugeDial"></div><div class="gauge-readout"><p class="gauge-watts"><span class="num" id="gaugeValue">–</span><span class="unit">W</span></p><p class="gauge-rate" id="gaugeRate">&nbsp;</p></div></div>
+                </div>
+                <div class="mood-panel" id="gaugeMoodPanel">
+                  <div class="mood-body"><div class="mood-sky" aria-hidden="true"><div class="mood-halo"></div><div class="mood-stars"></div><div class="mood-sun"><div class="mood-rays"></div><div class="mood-rays fast"></div><div class="mood-orb"></div><div class="mood-burst"><span></span><span></span></div></div><div class="mood-cloud"></div><div class="mood-horizon"></div></div><p class="mood-word sr-only" id="gaugeMoodWord">Resting</p><p class="mood-sub sr-only" id="gaugeMoodSub">&nbsp;</p></div>
+                </div>
               </div>
-              <div class="mood-cloud"></div>
-              <div class="mood-horizon"></div>
-            </div>
-            <p class="mood-word sr-only" id="gaugeMoodWord">Resting</p>
-            <p class="mood-sub sr-only" id="gaugeMoodSub">&nbsp;</p>
-          </div>
-        </div>
-      </div>
+            </section>
 
-      <!-- Inverter status -->
-      <div class="panel panel-status">
-        <div class="panel-head">
-          <h3 class="panel-title">Inverter Status</h3>
+            <section class="system-command panel-status">
+              <div class="command-label-row"><span class="command-label">Inverter</span><span class="inv-status-row"><span class="dot" id="invDot"></span><span class="inv-status-value" id="invStatus">—</span></span></div>
+              <div class="inv-offline-timer" id="invOfflineTimer"></div>
+              <dl class="meta-list"><div class="meta-row"><dt>Last reading</dt><dd id="invLastReading">–</dd></div></dl>
+              <div class="err-row"><span class="err-label">Errors</span><button class="err-pill" id="errPill" type="button" title="Error history" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"/></svg><span id="errCount">0</span></button><span class="err-none" id="errNone">No errors</span></div>
+              <div class="pc-row"><span class="pc-label">Powercuts</span><span class="pc-controls"><select id="pcRange"><option value="today">Today</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="lifetime">Lifetime</option></select><span class="pc-count" id="pcCount">–</span></span></div>
+            </section>
+          </aside>
         </div>
-        <div class="panel-body">
-          <div class="inv-status-row">
-            <span class="dot" id="invDot"></span>
-            <span class="inv-status-value" id="invStatus">—</span>
-          </div>
-          <div class="inv-offline-timer" id="invOfflineTimer"></div>
-          <dl class="meta-list">
-            <div class="meta-row">
-              <dt>Last reading</dt>
-              <dd id="invLastReading">–</dd>
-            </div>
-          </dl>
-          <div class="err-row">
-            <span class="err-label">Errors</span>
-            <button class="err-pill" id="errPill" type="button" title="Error history"
-                    aria-haspopup="dialog" aria-expanded="false" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"/></svg>
-              <span id="errCount">0</span>
-            </button>
-            <span class="err-none" id="errNone">No errors</span>
-          </div>
-          <div class="pc-row">
-            <span class="pc-label">Powercuts</span>
-            <span class="pc-controls">
-              <select id="pcRange">
-                <option value="today">Today</option>
-                <option value="7d">7 days</option>
-                <option value="30d">30 days</option>
-                <option value="lifetime">Lifetime</option>
-              </select>
-              <span class="pc-count" id="pcCount">–</span>
-            </span>
-          </div>
-        </div>
-      </div>
 
-    </aside>
+        <section class="power-story panel">
+          <div class="panel-head">
+            <div class="panel-head-main"><span class="section-index">01 / Production</span><h3 class="panel-title">The day’s power signature</h3></div>
+            <div class="range-toggle" id="rangeToggle"><button data-range="1h">1H</button><button data-range="today">Today</button><button data-range="7d">7D</button><button data-range="all">All</button></div>
+          </div>
+          <div class="chart-holder"><canvas id="powerChart"></canvas><div class="chart-msg" id="chartMsg"></div></div>
+        </section>
+
+        <div class="stats-wrap">
+          <button class="stats-toggle" id="statsToggle" type="button" aria-expanded="false" aria-controls="statsGrid"><span class="dot live" id="statsToggleDot"></span><span class="stats-toggle-title">Open electrical telemetry</span><span class="stats-toggle-summary" id="statsToggleSummary"></span><svg class="stats-toggle-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <section class="stats" id="statsGrid" hidden>
+            <article class="stat-card" data-tile="grid"><h2 class="stat-label">Grid V / A</h2><p class="stat-value combo"><span class="num" id="statGridV">–</span><span class="unit">V</span><span class="sep">/</span><span class="num" id="statGridA">–</span><span class="unit">A</span></p><div class="spark" data-spark="L1_Current" aria-hidden="true"></div></article>
+            <article class="stat-card" data-tile="Temperature"><h2 class="stat-label">Temperature</h2><p class="stat-value"><span class="num" id="statTemp">–</span><span class="unit">°C</span></p><div class="spark" data-spark="Temperature" aria-hidden="true"></div></article>
+            <article class="stat-card"><h2 class="stat-label">Lifetime Energy</h2><p class="stat-value"><span class="num" id="statLifetime">–</span><span class="unit">kWh</span></p></article>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" data-view="trends">
+        <section class="generation-mosaic gen-strip" aria-label="Generation summary">
+          <article class="gen-card primary"><span class="card-index">Today</span><p class="gen-value accent"><span class="num" id="genToday">–</span><span class="unit"></span></p><p class="gen-sub" id="genTodaySub" hidden></p></article>
+          <article class="gen-card"><h2 class="gen-label">Yesterday</h2><p class="gen-value"><span class="num" id="genYesterday">–</span><span class="unit"></span></p></article>
+          <article class="gen-card"><h2 class="gen-label">This Week</h2><p class="gen-value"><span class="num" id="genWeek">–</span><span class="unit"></span></p><p class="gen-delta" id="genWeekDelta" hidden></p></article>
+          <article class="gen-card"><h2 class="gen-label">This Month</h2><p class="gen-value"><span class="num" id="genMonth">–</span><span class="unit"></span></p><p class="gen-sub" id="genMonthSub" hidden></p><p class="gen-delta" id="genMonthDelta" hidden></p></article>
+          <article class="gen-card"><h2 class="gen-label">This Year</h2><p class="gen-value"><span class="num" id="genYear">–</span><span class="unit"></span></p><p class="gen-delta" id="genYearDelta" hidden></p></article>
+          <article class="gen-card wide" title="Calculated Production is the sum of daily totals; Inverter Lifetime is reported by the inverter."><h2 class="gen-label">Recorded lifetime</h2><p class="gen-value accent"><span class="num" id="genCalculated">–</span><span class="unit"></span></p><p class="gen-alt"><span class="gen-alt-label">Inverter counter</span><span class="num" id="genInverterLifetime">–</span><span id="genInverterLifetimeUnit"></span><span class="asterisk">*</span></p></article>
+        </section>
+
+        <div class="archive-grid">
+          <section class="panel archive-daily">
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Daily ledger</span><h3 class="panel-title">Every day, one bar</h3><p class="panel-subtitle" id="dailyMonthTag" hidden></p></div><select id="dailyMonth" aria-label="Month"></select></div>
+            <div class="chart-holder small"><canvas id="dailyChart"></canvas><div class="chart-msg" id="dailyChartMsg"></div></div>
+            <div class="panel-foot"><button class="export-link" id="csvBtn" type="button" title="Download daily energy as CSV">Export CSV</button></div>
+          </section>
+          <section class="panel archive-cumulative">
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Long view</span><h3 class="panel-title">Cumulative rise</h3></div><div class="range-toggle" id="cumRangeToggle"><button data-range="30d">30D</button><button data-range="90d">90D</button><button data-range="all">All</button></div></div>
+            <div class="chart-holder small"><canvas id="cumulativeChart"></canvas><div class="chart-msg" id="cumulativeChartMsg"></div></div>
+          </section>
+          <section class="panel archive-monthly">
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Seasonality</span><h3 class="panel-title">Months in context</h3><p class="panel-subtitle" id="monthlyYoYTag" hidden></p></div><div class="range-toggle" id="monthlyRangeToggle"><button data-range="12">12M</button><button data-range="24">24M</button><button data-range="all">All</button></div></div>
+            <div class="chart-holder small"><canvas id="monthlyChart"></canvas><div class="chart-msg" id="monthlyChartMsg"></div></div>
+          </section>
+          <section class="panel archive-weather" id="weatherPanel" hidden>
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Atmosphere</span><h3 class="panel-title">Weather / yield</h3><p class="panel-subtitle" id="weatherTag" hidden></p></div><div class="range-toggle" id="weatherViewToggle"><button data-view="scatter">Days</button><button data-view="buckets">Average</button></div></div>
+            <div class="chart-holder small"><canvas id="weatherChart"></canvas><div class="chart-msg" id="weatherChartMsg"></div></div>
+          </section>
+        </div>
+
+        <div class="year-ledger">
+          <section class="panel heatmap-fit"><div class="panel-head"><div class="panel-head-main"><span class="section-index">Year at a glance</span><h3 class="panel-title">365 days of sunlight</h3><p class="panel-subtitle" id="heatmapNote" hidden></p></div><select id="heatmapYear" aria-label="Year"></select></div><div class="heatmap-scroll"><div class="heatmap-grid" id="heatmapGrid" role="img" aria-label="Daily yield calendar"></div></div><div class="heatmap-legend" aria-hidden="true"><span>Less</span><span class="hm-day lv0"></span><span class="hm-day lv1"></span><span class="hm-day lv2"></span><span class="hm-day lv3"></span><span class="hm-day lv4"></span><span>More</span></div></section>
+          <aside class="system-ledger"><span class="command-label">Local archive</span><dl class="meta-list"><div class="meta-row"><dt>Database</dt><dd id="dbSize" title="">–</dd></div><div class="meta-row"><dt>Readings</dt><dd id="dbReadings" title="">–</dd></div><div class="meta-row"><dt>History</dt><dd id="dbHistory" title="">–</dd></div><div class="meta-row"><dt>Last cleanup</dt><dd id="dbCleanup" title="">–</dd></div><div class="meta-row"><dt>Powercuts</dt><dd id="dbPowercuts" title="">–</dd></div></dl></aside>
+        </div>
+      </section>
+
+      <section class="view" data-view="insights">
+        <div class="insights-bento">
+          <section class="panel yield-workbench">
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Yield lab</span><h3 class="panel-title">How productive is the array?</h3></div><div class="date-range"><input type="date" id="yieldFrom" aria-label="From date"><span class="range-dash" aria-hidden="true">–</span><input type="date" id="yieldTo" aria-label="To date"></div></div>
+            <div class="panel-body insight-triptych"><div class="insight"><h4 class="insight-label">Daily average</h4><p class="insight-value accent" id="yieldAvg">–</p><p class="insight-sub" id="yieldMeta">–</p></div><div class="insight"><h4 class="insight-label">Best day</h4><p class="insight-value" id="yieldBest">–</p><p class="insight-sub" id="yieldBestDate">no data</p></div><div class="insight"><h4 class="insight-label">Quietest day</h4><p class="insight-value" id="yieldWorst">–</p><p class="insight-sub" id="yieldWorstDate">no data</p></div></div>
+          </section>
+
+          <section class="impact-workbench" id="impactPanel" hidden>
+            <span class="command-label">Return on sunlight</span>
+            <div class="impact-hero" id="impactPrimary" title=""><span>Lifetime saved</span><strong id="impactLifetime">–</strong><small id="impactBasis">–</small></div>
+            <dl class="meta-list"><div class="meta-row"><dt>This Month</dt><dd id="impactMonth">–</dd></div><div class="meta-row"><dt>This Year</dt><dd id="impactYear">–</dd></div><div class="meta-row" id="billRow" hidden><dt>Est. bill offset</dt><dd id="impactBill">–</dd></div><div class="meta-row"><dt>CO₂ Avoided</dt><dd id="impactCO2">–</dd></div></dl>
+          </section>
+
+          <section class="panel efficiency-workbench">
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Performance lens</span><h3 class="panel-title">Conversion and peak behavior</h3></div><div class="range-toggle" id="insightsRangeToggle"><button data-range="1h">1H</button><button data-range="today">Today</button><button data-range="7d">7D</button><button data-range="all">All</button></div></div>
+            <div class="panel-body insight-triptych"><div class="insight"><h4 class="insight-label">Conversion loss</h4><p class="insight-value" id="insightLoss">–%</p><div class="loss-bar-track"><div class="loss-bar-fill" id="lossBar" style="width:0%"></div></div><p class="insight-sub">Solar input vs inverter output</p></div><div class="insight"><h4 class="insight-label">Peak production</h4><p class="insight-value accent" id="insightPeakValue">–</p><p class="insight-sub" id="insightPeakTime">no data</p></div><div class="insight"><h4 class="insight-label">Average solar input</h4><p class="insight-value" id="insightAvg">–</p><p class="insight-sub" id="insightSamples">0 samples</p></div></div>
+          </section>
+
+          <section class="panel temperature-workbench">
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Thermal profile</span><h3 class="panel-title" title="Inverter heatsink temperature">Inverter temperature</h3></div><div class="range-toggle" id="tempViewToggle"><button data-view="tod">Time</button><button data-view="out">Output</button></div></div>
+            <div class="panel-body thermal-summary"><dl class="meta-list"><div class="meta-row"><dt>Current</dt><dd id="tempNow">–</dd></div><div class="meta-row"><dt>Today max</dt><dd id="tempTodayMax">–</dd></div><div class="meta-row"><dt>Record</dt><dd id="tempRecord">–</dd></div></dl><p class="insight-sub" id="tempLabel">Inverter heatsink sensor</p><p class="insight-sub" id="tempNote" hidden></p></div>
+            <div class="chart-holder small"><canvas id="tempChart"></canvas><div class="chart-msg" id="tempChartMsg"></div></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer><span>Helio / Solar operating system</span><span>Private · Local · Yours</span></footer>
   </div>
-
-  <!-- ================= Live readings (collapsible, shut by default) ================= -->
-  <div class="stats-wrap">
-    <button class="stats-toggle" id="statsToggle" type="button" aria-expanded="false" aria-controls="statsGrid">
-      <span class="dot live" id="statsToggleDot"></span>
-      <span class="stats-toggle-title">Live readings</span>
-      <span class="stats-toggle-summary" id="statsToggleSummary"></span>
-      <svg class="stats-toggle-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-  <section class="stats" id="statsGrid" hidden>
-    <article class="stat-card" data-tile="grid">
-      <h2 class="stat-label">Grid V / A</h2>
-      <p class="stat-value combo"><span class="num" id="statGridV">–</span><span class="unit">V</span><span class="sep">/</span><span class="num" id="statGridA">–</span><span class="unit">A</span></p>
-      <div class="spark" data-spark="L1_Current" aria-hidden="true"></div>
-    </article>
-    <article class="stat-card" data-tile="Temperature">
-      <h2 class="stat-label">Temperature</h2>
-      <p class="stat-value"><span class="num" id="statTemp">–</span><span class="unit">°C</span></p>
-      <div class="spark" data-spark="Temperature" aria-hidden="true"></div>
-    </article>
-    <article class="stat-card">
-      <h2 class="stat-label">Lifetime Energy</h2>
-      <p class="stat-value"><span class="num" id="statLifetime">–</span><span class="unit">kWh</span></p>
-    </article>
-  </section>
-  </div>
-
-  </section>
-
-  <!-- ============ Trends view: historical energy + weather ============ -->
-  <section class="view" data-view="trends">
-
-  <!-- ================= Generation KPI strip ================= -->
-  <section class="gen-strip" aria-label="Generation summary">
-    <article class="gen-card primary">
-      <h2 class="gen-label">Today</h2>
-      <p class="gen-value accent"><span class="num" id="genToday">–</span><span class="unit"></span></p>
-      <p class="gen-sub" id="genTodaySub" hidden></p>
-    </article>
-    <article class="gen-card">
-      <h2 class="gen-label">Yesterday</h2>
-      <p class="gen-value"><span class="num" id="genYesterday">–</span><span class="unit"></span></p>
-    </article>
-    <article class="gen-card">
-      <h2 class="gen-label">This Week</h2>
-      <p class="gen-value"><span class="num" id="genWeek">–</span><span class="unit"></span></p>
-      <p class="gen-delta" id="genWeekDelta" hidden></p>
-    </article>
-    <article class="gen-card">
-      <h2 class="gen-label">This Month</h2>
-      <p class="gen-value"><span class="num" id="genMonth">–</span><span class="unit"></span></p>
-      <p class="gen-sub" id="genMonthSub" hidden></p>
-      <p class="gen-delta" id="genMonthDelta" hidden></p>
-    </article>
-    <article class="gen-card">
-      <h2 class="gen-label">This Year</h2>
-      <p class="gen-value"><span class="num" id="genYear">–</span><span class="unit"></span></p>
-      <p class="gen-delta" id="genYearDelta" hidden></p>
-    </article>
-    <article class="gen-card wide" title="Small differences are normal. Calculated Production is the sum of daily totals stored in this dashboard, while Inverter Lifetime is the running total reported directly by the inverter. Gaps can come from partial days, reset timing, rounding, or data recorded before the dashboard started.">
-      <h2 class="gen-label">Calculated Production</h2>
-      <p class="gen-value accent"><span class="num" id="genCalculated">–</span><span class="unit"></span></p>
-      <p class="gen-alt">
-        <span class="gen-alt-label">Inverter Lifetime</span>
-        <span class="num" id="genInverterLifetime">–</span><span id="genInverterLifetimeUnit"></span><span class="asterisk">*</span>
-      </p>
-    </article>
-  </section>
-
-  <!-- Workspace: dense history charts left (wide), curve + weather right -->
-  <div class="layout">
-    <section class="col-main">
-
-      <!-- Daily energy log: one month at a time (per-day bars). The full
-           day series is fetched once; the month select slices it
-           client-side so years of history never crowd one axis. -->
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-head-main">
-            <h3 class="panel-title">Daily Energy Log</h3>
-            <p class="panel-subtitle" id="dailyMonthTag" hidden></p>
-          </div>
-          <select id="dailyMonth" aria-label="Month"></select>
-        </div>
-        <div class="chart-holder small">
-          <canvas id="dailyChart"></canvas>
-          <div class="chart-msg" id="dailyChartMsg"></div>
-        </div>
-        <div class="panel-foot">
-          <button class="export-link" id="csvBtn" type="button" title="Download daily energy as CSV">
-            Export CSV
-          </button>
-        </div>
-      </div>
-
-      <!-- Monthly energy (+ year-over-year once history allows) -->
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-head-main">
-            <h3 class="panel-title">Monthly Energy</h3>
-            <p class="panel-subtitle" id="monthlyYoYTag" hidden></p>
-          </div>
-          <div class="range-toggle" id="monthlyRangeToggle">
-            <button data-range="12">12M</button>
-            <button data-range="24">24M</button>
-            <button data-range="all">All</button>
-          </div>
-        </div>
-        <div class="chart-holder small">
-          <canvas id="monthlyChart"></canvas>
-          <div class="chart-msg" id="monthlyChartMsg"></div>
-        </div>
-      </div>
-
-    </section>
-
-    <aside class="col-side">
-
-      <!-- Cumulative energy curve -->
-      <div class="panel">
-        <div class="panel-head">
-          <h3 class="panel-title">Cumulative Energy</h3>
-          <div class="range-toggle" id="cumRangeToggle">
-            <button data-range="30d">30D</button>
-            <button data-range="90d">90D</button>
-            <button data-range="all">All</button>
-          </div>
-        </div>
-        <div class="chart-holder small">
-          <canvas id="cumulativeChart"></canvas>
-          <div class="chart-msg" id="cumulativeChartMsg"></div>
-        </div>
-      </div>
-
-      <!-- Weather impact (daily energy vs historical cloud cover) -->
-      <div class="panel" id="weatherPanel" hidden>
-        <div class="panel-head">
-          <div class="panel-head-main">
-            <h3 class="panel-title">Weather Impact</h3>
-            <p class="panel-subtitle" id="weatherTag" hidden></p>
-          </div>
-          <div class="range-toggle" id="weatherViewToggle"
-               title="Each matched day's yield against that day's mean cloud cover, or the average per cloud class">
-            <button data-view="scatter">Days</button>
-            <button data-view="buckets">Average</button>
-          </div>
-        </div>
-        <div class="chart-holder small">
-          <canvas id="weatherChart"></canvas>
-          <div class="chart-msg" id="weatherChartMsg"></div>
-        </div>
-      </div>
-
-    </aside>
-  </div>
-
-  <!-- Bottom row: heatmap card fitted to its grid, side system card
-       filling the rest. Gap days stay blank (never zero-filled). -->
-  <div class="heatmap-row">
-    <div class="panel heatmap-fit">
-      <div class="panel-head">
-        <div class="panel-head-main">
-          <h3 class="panel-title">Year Heatmap</h3>
-          <p class="panel-subtitle" id="heatmapNote" hidden></p>
-        </div>
-        <select id="heatmapYear" aria-label="Year"></select>
-      </div>
-      <div class="heatmap-scroll">
-        <div class="heatmap-grid" id="heatmapGrid" role="img" aria-label="Daily yield calendar"></div>
-      </div>
-      <div class="heatmap-legend" aria-hidden="true">
-        <span>Less</span>
-        <span class="hm-day lv0"></span>
-        <span class="hm-day lv1"></span>
-        <span class="hm-day lv2"></span>
-        <span class="hm-day lv3"></span>
-        <span class="hm-day lv4"></span>
-        <span>More</span>
-      </div>
-    </div>
-    <div class="panel sys-card">
-      <div class="panel-head">
-        <h3 class="panel-title">System</h3>
-      </div>
-      <div class="panel-body">
-        <dl class="meta-list">
-          <div class="meta-row">
-            <dt>Database</dt>
-            <dd id="dbSize" title="">–</dd>
-          </div>
-          <div class="meta-row">
-            <dt>Readings</dt>
-            <dd id="dbReadings" title="">–</dd>
-          </div>
-          <div class="meta-row">
-            <dt>History</dt>
-            <dd id="dbHistory" title="">–</dd>
-          </div>
-          <div class="meta-row">
-            <dt>Last cleanup</dt>
-            <dd id="dbCleanup" title="">–</dd>
-          </div>
-          <div class="meta-row">
-            <dt>Powercuts</dt>
-            <dd id="dbPowercuts" title="">–</dd>
-          </div>
-        </dl>
-      </div>
-    </div>
-  </div>
-
-  </section>
-
-  <!-- ============ Insights view: yield, efficiency, savings ============ -->
-  <section class="view" data-view="insights">
-
-  <div class="layout">
-
-    <section class="col-main">
-
-      <!-- Average daily yield -->
-      <div class="panel">
-        <div class="panel-head">
-          <h3 class="panel-title">Average Daily Yield</h3>
-          <div class="date-range">
-            <input type="date" id="yieldFrom" aria-label="From date">
-            <span class="range-dash" aria-hidden="true">–</span>
-            <input type="date" id="yieldTo" aria-label="To date">
-          </div>
-        </div>
-        <div class="panel-body">
-          <div class="insight">
-            <h4 class="insight-label">Average</h4>
-            <p class="insight-value accent" id="yieldAvg">–</p>
-            <p class="insight-sub" id="yieldMeta">–</p>
-          </div>
-          <div class="insight">
-            <h4 class="insight-label">Best Day</h4>
-            <p class="insight-value" id="yieldBest">–</p>
-            <p class="insight-sub" id="yieldBestDate">no data</p>
-          </div>
-          <div class="insight">
-            <h4 class="insight-label">Worst Day</h4>
-            <p class="insight-value" id="yieldWorst">–</p>
-            <p class="insight-sub" id="yieldWorstDate">no data</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Insights -->
-      <div class="panel">
-        <div class="panel-head">
-          <h3 class="panel-title">Insights</h3>
-          <div class="range-toggle" id="insightsRangeToggle">
-            <button data-range="1h">1H</button>
-            <button data-range="today">Today</button>
-            <button data-range="7d">7D</button>
-            <button data-range="all">All</button>
-          </div>
-        </div>
-        <div class="panel-body">
-          <div class="insight">
-            <h4 class="insight-label">Conversion Loss</h4>
-            <p class="insight-value" id="insightLoss">–%</p>
-            <div class="loss-bar-track"><div class="loss-bar-fill" id="lossBar" style="width:0%"></div></div>
-            <p class="insight-sub">Solar input vs. inverter output, avg over range</p>
-          </div>
-          <div class="insight">
-            <h4 class="insight-label">Peak Production</h4>
-            <p class="insight-value accent" id="insightPeakValue">–</p>
-            <p class="insight-sub" id="insightPeakTime">no data</p>
-          </div>
-          <div class="insight">
-            <h4 class="insight-label">Avg Solar Input</h4>
-            <p class="insight-value" id="insightAvg">–</p>
-            <p class="insight-sub" id="insightSamples">0 samples</p>
-          </div>
-        </div>
-      </div>
-
-    </section>
-
-    <aside class="col-side">
-
-      <!-- Savings & impact -->
-      <div class="panel" id="impactPanel" hidden>
-        <div class="panel-head">
-          <h3 class="panel-title">Savings &amp; Impact</h3>
-        </div>
-        <div class="panel-body">
-          <div class="insight" id="impactPrimary" title="">
-            <h4 class="insight-label">Lifetime Saved</h4>
-            <p class="insight-value accent" id="impactLifetime">–</p>
-            <p class="insight-sub" id="impactBasis">–</p>
-          </div>
-          <dl class="meta-list">
-            <div class="meta-row">
-              <dt>This Month</dt>
-              <dd id="impactMonth">–</dd>
-            </div>
-            <div class="meta-row">
-              <dt>This Year</dt>
-              <dd id="impactYear">–</dd>
-            </div>
-            <div class="meta-row" id="billRow" hidden>
-              <dt>Est. bill offset</dt>
-              <dd id="impactBill">–</dd>
-            </div>
-            <div class="meta-row">
-              <dt>CO₂ Avoided</dt>
-              <dd id="impactCO2">–</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      <!-- Temperature -->
-      <div class="panel">
-        <div class="panel-head">
-          <h3 class="panel-title" title="Inverter internal (heatsink) temperature — not ambient air">Temperature</h3>
-          <div class="range-toggle" id="tempViewToggle" title="Inverter heatsink sensor — not ambient air. Profiles cover the raw-data window; the record spans all history.">
-            <button data-view="tod">Time</button>
-            <button data-view="out">Output</button>
-          </div>
-        </div>
-        <div class="panel-body">
-          <dl class="meta-list">
-            <div class="meta-row">
-              <dt>Current</dt>
-              <dd id="tempNow">–</dd>
-            </div>
-            <div class="meta-row">
-              <dt>Today Max</dt>
-              <dd id="tempTodayMax">–</dd>
-            </div>
-            <div class="meta-row">
-              <dt>Record</dt>
-              <dd id="tempRecord">–</dd>
-            </div>
-          </dl>
-          <p class="insight-sub" id="tempLabel">Inverter heatsink sensor</p>
-          <p class="insight-sub" id="tempNote" hidden></p>
-        </div>
-        <div class="chart-holder small">
-          <canvas id="tempChart"></canvas>
-          <div class="chart-msg" id="tempChartMsg"></div>
-        </div>
-      </div>
-
-    </aside>
-  </div>
-
-  </section>
-
-  </main>
-
-  <footer><span>Helio</span><span>Private · Local · Yours</span></footer>
 </div>
 
-<!-- ================= Floating view dock (all breakpoints) ================= -->
-<nav class="tabbar" aria-label="Dashboard views">
-  <button data-nav="live" type="button" aria-label="Live view">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg>
-    <span>Live</span>
-  </button>
-  <button data-nav="trends" type="button" aria-label="Trends view">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trend"/></svg>
-    <span>History</span>
-  </button>
-  <button data-nav="insights" type="button" aria-label="Insights view">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-compass"/></svg>
-    <span>Insights</span>
-  </button>
-</nav>
-
-<!-- ================= Weather popup / bottom sheet ================= -->
 <div class="weather-overlay" id="weatherOverlay" hidden>
   <div class="weather-card" role="dialog" aria-modal="true" aria-label="Weather">
-    <div class="weather-drag" id="weatherDrag" aria-hidden="true">
-      <span class="weather-drag-bar"></span>
-    </div>
+    <div class="weather-drag" id="weatherDrag" aria-hidden="true"><span class="weather-drag-bar"></span></div>
     <button class="weather-close" id="weatherClose" aria-label="Close">×</button>
-    <div class="weather-card-head">
-      <span class="weather-card-icon" id="wcIcon"></span>
-      <div>
-        <p class="weather-card-temp" id="wcTemp">–°</p>
-        <p class="weather-card-condition" id="wcCondition">Weather unavailable</p>
-      </div>
-    </div>
-    <dl class="weather-meta">
-      <div><dt>Feels like</dt><dd id="wcFeels">–</dd></div>
-      <div><dt>Humidity</dt><dd id="wcHumidity">–</dd></div>
-      <div><dt>Wind</dt><dd id="wcWind">–</dd></div>
-      <div><dt>Cloud cover</dt><dd id="wcCloud">–</dd></div>
-      <div><dt>Rain chance</dt><dd id="wcPop">–</dd></div>
-      <div><dt>High / Low</dt><dd id="wcHiLo">–</dd></div>
-    </dl>
-    <div class="weather-forecast" id="wcForecast"></div>
-    <p class="weather-tomorrow" id="wcTomorrow" hidden></p>
-    <p class="weather-provider" id="wcProvider"></p>
+    <div class="weather-card-head"><span class="weather-card-icon" id="wcIcon"></span><div><p class="weather-card-temp" id="wcTemp">–°</p><p class="weather-card-condition" id="wcCondition">Weather unavailable</p></div></div>
+    <dl class="weather-meta"><div><dt>Feels like</dt><dd id="wcFeels">–</dd></div><div><dt>Humidity</dt><dd id="wcHumidity">–</dd></div><div><dt>Wind</dt><dd id="wcWind">–</dd></div><div><dt>Cloud cover</dt><dd id="wcCloud">–</dd></div><div><dt>Rain chance</dt><dd id="wcPop">–</dd></div><div><dt>High / Low</dt><dd id="wcHiLo">–</dd></div></dl>
+    <div class="weather-forecast" id="wcForecast"></div><p class="weather-tomorrow" id="wcTomorrow" hidden></p><p class="weather-provider" id="wcProvider"></p>
   </div>
 </div>
 
-<!-- ================= Error history popup / bottom sheet ================= -->
 <div class="weather-overlay" id="errorsOverlay" hidden>
   <div class="weather-card errors-card" role="dialog" aria-modal="true" aria-label="Error history">
-    <div class="weather-drag" id="errorsDrag" aria-hidden="true">
-      <span class="weather-drag-bar"></span>
-    </div>
+    <div class="weather-drag" id="errorsDrag" aria-hidden="true"><span class="weather-drag-bar"></span></div>
     <button class="weather-close" id="errorsClose" aria-label="Close">×</button>
-    <h3 class="errors-title">Error History</h3>
-    <p class="errors-sub" id="errorsSub">–</p>
-    <div class="errors-list" id="errorsList"></div>
+    <h3 class="errors-title">Error History</h3><p class="errors-sub" id="errorsSub">–</p><div class="errors-list" id="errorsList"></div>
   </div>
 </div>
 
