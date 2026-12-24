@@ -428,6 +428,19 @@ select,
 }
 .export-link { color: var(--dim); }
 
+/* View changes are immediate. The legacy stagger left useful cards transparent
+   for up to a second after navigation, which felt slow and looked empty. */
+.view.active .sun-arc-card,
+.view.active .stats .stat-card,
+.view.active .gen-strip .gen-card,
+.view.active .layout .panel,
+.view.active .night-banner.show,
+.view.active[data-view="live"] .layout .col-side .gauge-row,
+.view.active .chart-holder,
+footer {
+  animation: none;
+}
+
 /* Sheets and feedback */
 .weather-overlay { background: rgba(5, 7, 4, 0.62); backdrop-filter: blur(14px); }
 .weather-card {
