@@ -7,11 +7,9 @@
 // every applied change so consumers with canvas state outside CSS (Chart.js
 // colors) can re-render.
 //
-// Every mutation routes through withThemeTransition(): a View Transition
-// crossfade when the API exists and motion is allowed, otherwise an instant
-// swap — one choke point, no other edits needed.
-
-import { mobileUsesLocalTransitions } from './mobileMotion.js';
+// Every mutation is synchronous so the control never feels delayed. CSS
+// color transitions and a short-lived root class provide the choreography
+// without waiting for a full-page snapshot.
 
 const STORAGE_KEY = 'theme';
 const MODES = ['light', 'dark', 'auto'];
@@ -44,41 +42,21 @@ export function currentTheme(){
   return t === 'light' ? 'light' : 'dark';
 }
 
-// Single choke point for theme mutations: a coordinated View Transition plus
-// a short-lived root class that lets controls and brand elements join the
-// same motion. Rapid clicks only let the newest transition clear the class.
+// Theme data changes immediately. The root class coordinates the orbit and
+// brand pulse while CSS transitions surfaces and Chart.js updates its canvas.
 let themeTransitionId = 0;
 function withThemeTransition(mutate){
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const root = document.documentElement;
   const id = ++themeTransitionId;
-  if(reduce){
-    mutate();
-    return;
-  }
+  mutate();
+  if(reduce) return;
 
   root.classList.add('theme-changing');
-  const finish = () => {
+  setTimeout(() => {
     if(id !== themeTransitionId) return;
     root.classList.remove('theme-changing');
-  };
-  const fallback = setTimeout(finish, 1200);
-
-  if(!mobileUsesLocalTransitions() && document.startViewTransition){
-    try{
-      const transition = document.startViewTransition(mutate);
-      transition.finished.finally(() => {
-        clearTimeout(fallback);
-        finish();
-      });
-      return;
-    }catch(e){}
-  }
-  mutate();
-  setTimeout(() => {
-    clearTimeout(fallback);
-    finish();
-  }, 520);
+  }, 620);
 }
 
 function syncToggleLabel(pref = themePreference(), resolved = currentTheme()){
@@ -94,9 +72,14 @@ function applyResolved(resolved){
   withThemeTransition(() => {
     document.documentElement.setAttribute('data-theme', resolved);
   });
-  // Pass explicitly: the View Transition defers the DOM write, so reading
-  // back data-theme here would still see the previous value.
   syncToggleLabel('auto', resolved);
+}
+
+function scheduleThemeConsumer(onChange, resolved){
+  if(!onChange) return;
+  // Let CSS surfaces paint the new theme before Chart.js rebuilds multiple
+  // canvas datasets. Two RAFs guarantee one visible frame in between.
+  requestAnimationFrame(() => requestAnimationFrame(() => onChange(resolved)));
 }
 
 function applyPreference(pref, onChange){
@@ -106,7 +89,7 @@ function applyPreference(pref, onChange){
     document.documentElement.setAttribute('data-theme', resolved);
   });
   syncToggleLabel(pref, resolved);
-  onChange?.(resolved);
+  scheduleThemeConsumer(onChange, resolved);
 }
 
 export function initTheme(onChange){
