@@ -698,7 +698,7 @@ select, .date-range input[type="date"] {
 .temperature-workbench {
   grid-column: span 7;
   display: grid;
-  grid-template-columns: minmax(175px, .55fr) minmax(0, 1.45fr);
+  grid-template-columns: minmax(210px, .7fr) minmax(0, 1.3fr);
   grid-template-areas: "head head" "summary chart";
   border-radius: 12px 32px 32px 32px;
 }
