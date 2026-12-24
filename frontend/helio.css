@@ -13,8 +13,8 @@
   --dim: #a1a99a;
   --faint: #687062;
   --accent: #d8f36a;
-  --hero-accent: #d8f36a;
-  --hero-ink: #17200c;
+  --hero-accent: #91a84a;
+  --hero-ink: #12170a;
   --accent-dim: rgba(216, 243, 106, 0.11);
   --accent-line: rgba(216, 243, 106, 0.46);
   --steel: #91b8ad;
@@ -614,7 +614,7 @@ select, .date-range input[type="date"] {
 .gen-card.primary .card-index,
 .gen-card.primary .gen-value,
 .gen-card.primary .gen-value.accent,
-.gen-card.primary .gen-sub { color: #17200c; }
+.gen-card.primary .gen-sub { color: var(--hero-ink); }
 .gen-card.primary .gen-value { margin-top: auto; font-size: clamp(44px, 5vw, 68px); }
 .gen-value { margin-top: 12px; font-family: var(--display); font-size: clamp(21px, 2.1vw, 28px); font-weight: 500; letter-spacing: -0.045em; }
 .gen-card.wide { border-radius: 18px 32px 32px 18px; }
@@ -667,7 +667,7 @@ select, .date-range input[type="date"] {
   background: var(--hero-accent);
 }
 .insights-bento:has(.impact-workbench[hidden]) .yield-workbench { grid-column: 1 / -1; }
-.impact-workbench .command-label { color: #394711; }
+.impact-workbench .command-label { color: var(--hero-ink); }
 .impact-hero { margin: 18px 0 14px; display: flex; flex-direction: column; }
 .impact-hero span { font-size: 10px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
 .impact-hero strong { margin: 7px 0; font-family: var(--display); font-size: clamp(40px, 4.2vw, 58px); font-weight: 500; line-height: 1; letter-spacing: -.06em; }
@@ -675,7 +675,7 @@ select, .date-range input[type="date"] {
 .impact-workbench .meta-list { margin-top: 8px; }
 .impact-workbench .meta-row { padding: 6px 0; }
 .impact-workbench .meta-list, .impact-workbench .meta-row { border-color: rgba(23,32,12,.18); }
-.impact-workbench .meta-row dt, .impact-workbench .meta-row dd { color: #17200c; }
+.impact-workbench .meta-row dt, .impact-workbench .meta-row dd { color: var(--hero-ink); }
 .efficiency-workbench {
   grid-column: span 5;
   display: flex;
