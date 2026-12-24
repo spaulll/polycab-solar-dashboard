@@ -13,6 +13,7 @@ let busyTimer = null;
 let followUpTimer = null;
 let followUpDone = false;
 let observer = null;
+let scrollFrame = null;
 
 function onMobile(){
   return mobile.matches;
@@ -111,11 +112,26 @@ function observeAnimatedSurfaces(){
   nodes.forEach(node => observer.observe(node));
 }
 
+function syncHeaderFloat(){
+  const header = document.querySelector('.app-sidebar');
+  if(!header) return;
+  header.classList.toggle('is-floating', onMobile() && window.scrollY > 20);
+}
+
+function queueHeaderFloat(){
+  if(scrollFrame !== null) return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = null;
+    syncHeaderFloat();
+  });
+}
+
 function syncViewport(){
   probeToken++;
   clearTimeout(followUpTimer);
   followUpDone = false;
   root.classList.remove('mobile-motion-busy', 'mobile-motion-paused');
+  syncHeaderFloat();
   if(onMobile()){
     setTier('probing');
     observeAnimatedSurfaces();
@@ -136,6 +152,7 @@ export function initMobileMotion(){
   syncViewport();
   if(mobile.addEventListener) mobile.addEventListener('change', syncViewport);
   else mobile.addListener(syncViewport);
+  window.addEventListener('scroll', queueHeaderFloat, { passive: true });
 
   window.addEventListener('viewchange', () => markMobileMotionBusy(900));
   document.addEventListener('pointerdown', e => {
