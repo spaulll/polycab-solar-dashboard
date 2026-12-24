@@ -441,6 +441,13 @@ footer {
   animation: none;
 }
 
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(view),
+::view-transition-new(view) {
+  animation-duration: 1ms;
+}
+
 /* Sheets and feedback */
 .weather-overlay { background: rgba(5, 7, 4, 0.62); backdrop-filter: blur(14px); }
 .weather-card {
