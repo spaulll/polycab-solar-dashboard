@@ -11,6 +11,8 @@
 // crossfade when the API exists and motion is allowed, otherwise an instant
 // swap — one choke point, no other edits needed.
 
+import { mobileUsesLocalTransitions } from './mobileMotion.js';
+
 const STORAGE_KEY = 'theme';
 const MODES = ['light', 'dark', 'auto'];
 const CYCLE = { light: 'dark', dark: 'auto', auto: 'light' };
@@ -62,7 +64,7 @@ function withThemeTransition(mutate){
   };
   const fallback = setTimeout(finish, 1200);
 
-  if(document.startViewTransition){
+  if(!mobileUsesLocalTransitions() && document.startViewTransition){
     try{
       const transition = document.startViewTransition(mutate);
       transition.finished.finally(() => {

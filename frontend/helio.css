@@ -1496,6 +1496,114 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 @media (max-width: 620px) {
   .app-shell::before { opacity: .34; filter: blur(58px); }
   .solar-command::after { opacity: .34; }
+
+  /* Probing starts cheap, then capable phones upgrade to the unmodified
+     full tier. Balanced keeps the same choreography with cheaper pixels. */
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .app-shell::before {
+    inset: -8vh -8vw;
+    opacity: .24;
+    filter: none;
+    background:
+      radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 34%),
+      radial-gradient(circle at 78% 30%, color-mix(in srgb, var(--steel) 11%, transparent), transparent 36%),
+      radial-gradient(circle at 58% 84%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 32%);
+    will-change: auto;
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .solar-command::after,
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .output-command::before {
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%);
+    filter: none;
+    will-change: auto;
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) :is(
+    .topbar-right .pill,
+    .topbar-right .weather-chip,
+    .theme-toggle,
+    .range-toggle,
+    .date-range input[type="date"],
+    select
+  ) { backdrop-filter: none; }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .tabbar {
+    backdrop-filter: blur(10px) saturate(115%);
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .weather-overlay {
+    backdrop-filter: blur(8px);
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .weather-card,
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .weather-overlay.open .weather-card {
+    filter: none;
+  }
+
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .view.active {
+    animation-name: mobile-view-in;
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .view.active > :is(
+    .live-command-grid, .generation-mosaic, .insights-bento,
+    .power-story, .archive-grid, .stats-wrap, .year-ledger
+  ) { animation-name: mobile-surface-in; }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .heading-swap :is(.view-kicker, h1, p) {
+    animation-name: mobile-heading-in;
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .tabbar button.active {
+    animation-name: mobile-nav-select;
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .tabbar button.active svg {
+    animation-name: nav-icon-arrive !important;
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .theme-changing .brand-mark {
+    animation-name: mobile-theme-pulse;
+  }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .dot.live {
+    box-shadow: none;
+    animation-name: mobile-live-dot;
+  }
+
+  @keyframes mobile-view-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes mobile-surface-in {
+    from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.994); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes mobile-heading-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes mobile-nav-select {
+    0% { transform: scale(.92); opacity: .6; }
+    58% { transform: scale(1.025); opacity: 1; }
+    100% { transform: none; opacity: 1; }
+  }
+  @keyframes mobile-theme-pulse {
+    0%, 100% { transform: scale(1); }
+    45% { transform: scale(1.1); }
+  }
+  @keyframes mobile-live-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .72; transform: scale(.88); }
+  }
+
+  /* During direct interaction, reserve the compositor for that interaction;
+     ambience resumes automatically when the short busy window ends. */
+  html.mobile-motion-busy .app-shell::before,
+  html.mobile-motion-busy .solar-command::after,
+  html.mobile-motion-busy .output-command::before,
+  html.mobile-motion-busy .mood-stars::before,
+  html.mobile-motion-busy :is(
+    .sky-cloud, .sa-rays, .sa-star, .sun-halo,
+    .mood-rays, .mood-cloud, .dot.live, .weather-card-icon
+  ),
+  html.mobile-motion-paused *,
+  html.mobile-motion-paused *::before,
+  html.mobile-motion-paused *::after,
+  .solar-command.motion-offscreen::after,
+  .output-command.motion-offscreen::before,
+  .motion-offscreen *,
+  .motion-offscreen *::before,
+  .motion-offscreen *::after {
+    animation-play-state: paused !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -13,6 +13,11 @@
   if(pref === 'auto') resolved = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme-mode', pref);
   document.documentElement.setAttribute('data-theme', resolved);
+  // Start phones in the inexpensive probing tier before CSS paints; the
+  // runtime scheduler upgrades capable devices after measuring real frames.
+  if(window.matchMedia && matchMedia('(max-width: 620px)').matches){
+    document.documentElement.setAttribute('data-mobile-motion', 'probing');
+  }
 })();
 </script>
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">

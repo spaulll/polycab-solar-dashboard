@@ -34,6 +34,7 @@ import { initStatsToggle } from './statsToggle.js';
 import { initReveals, initPressEffects } from './motion.js';
 import { toast } from './toast.js';
 import { initPullToRefresh } from './pullRefresh.js';
+import { initMobileMotion, mobileUsesLocalTransitions } from './mobileMotion.js';
 
 // ---------- Responsive header utilities ----------
 // The status controls keep their original live nodes and IDs. On phones the
@@ -109,7 +110,7 @@ function setViewActive(view){
 
 function applyView(view, prev){
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(prev === null || reduceMotion || !document.startViewTransition){
+  if(prev === null || reduceMotion || mobileUsesLocalTransitions() || !document.startViewTransition){
     setViewActive(view);
     return;
   }
@@ -571,6 +572,9 @@ function refreshLive(){
 (async function init(){
   document.body.classList.add('booting');
   try{
+    // Mobile motion quality is measured at runtime; desktop never enters the
+    // adaptive path and retains the complete visual stack.
+    initMobileMotion();
     // Place live utility controls in the correct responsive header before
     // any state text arrives, preventing a visible jump after first paint.
     initResponsiveHeader();

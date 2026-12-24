@@ -25,6 +25,7 @@ import { getDayWindow, getNextSunrise } from './sun.js';
 import { prefersReducedMotion } from './motion.js';
 
 const el = id => document.getElementById(id);
+const NATIVE_CHART_DPR = Chart.defaults.devicePixelRatio;
 
 // Dataset entry animation for range switches: the live-append path always
 // updates with 'none', but a fresh dataset glides in once with a soft
@@ -1866,6 +1867,20 @@ function applyChartTheme(themeName){
     chart.update();
   }
 }
+
+// Mobile balanced mode caps canvas resolution without changing CSS size.
+// Existing and lazily-created charts share the same Chart.js default.
+function applyMobileChartTier(tier){
+  const balanced = matchMedia('(max-width: 620px)').matches && tier !== 'full' && tier !== 'desktop';
+  const ratio = balanced ? Math.min(window.devicePixelRatio || 1, 1.5) : NATIVE_CHART_DPR;
+  Chart.defaults.devicePixelRatio = ratio;
+  for(const chart of Object.values(Chart.instances || {})){
+    chart.options.devicePixelRatio = ratio;
+    chart.resize();
+  }
+}
+window.addEventListener('mobilemotiontierchange', e =>
+  applyMobileChartTier(e.detail?.tier || 'desktop'));
 
 export {
   renderHistory, renderSessions, renderProfile, appendLivePoint,
