@@ -169,4 +169,35 @@ function swapText(el, text){
   if(!firstPaint) pop(el);
 }
 
-export { tweenNumber, initReveals, pop, swapText };
+// ---------- Pointer press waves ----------
+// A single delegated listener gives every primary control the same fluid
+// response without adding listeners to each button. The wave uses only
+// transform + opacity and removes itself after finishing.
+let pressEffectsInit = false;
+function initPressEffects(){
+  if(pressEffectsInit || prefersReducedMotion()) return;
+  pressEffectsInit = true;
+  const selector = [
+    'button',
+    '.stats-toggle',
+    '.export-link',
+  ].join(',');
+
+  document.addEventListener('pointerdown', e => {
+    if(e.button !== undefined && e.button !== 0) return;
+    const target = e.target.closest?.(selector);
+    if(!target || target.disabled || target.classList.contains('unavailable')) return;
+    const rect = target.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 1.8;
+    const wave = document.createElement('span');
+    wave.className = 'motion-ripple';
+    wave.style.setProperty('--ripple-x', `${e.clientX - rect.left}px`);
+    wave.style.setProperty('--ripple-y', `${e.clientY - rect.top}px`);
+    wave.style.setProperty('--ripple-size', `${size}px`);
+    target.classList.add('motion-press');
+    target.appendChild(wave);
+    wave.addEventListener('animationend', () => wave.remove(), { once: true });
+  }, { passive: true });
+}
+
+export { tweenNumber, initReveals, initPressEffects, pop, swapText };

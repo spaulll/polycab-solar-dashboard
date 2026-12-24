@@ -31,7 +31,7 @@ import { initGlance } from './glance.js';
 import { loadDbHealth } from './dbhealth.js';
 import { initHeatmap, renderHeatmap } from './heatmap.js';
 import { initStatsToggle } from './statsToggle.js';
-import { initReveals } from './motion.js';
+import { initReveals, initPressEffects } from './motion.js';
 import { toast } from './toast.js';
 import { initPullToRefresh } from './pullRefresh.js';
 
@@ -88,10 +88,18 @@ function setViewActive(view){
 
   const copy = VIEW_COPY[view];
   if(copy){
+    const heading = document.querySelector('.view-heading');
     document.getElementById('viewKicker').textContent = copy.kicker;
     document.getElementById('viewTitle').textContent = copy.title;
     document.getElementById('viewSubtitle').textContent = copy.subtitle;
     document.title = `${copy.title} — Helio`;
+    if(heading && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+      heading.classList.remove('heading-swap');
+      void heading.offsetWidth;
+      heading.classList.add('heading-swap');
+      clearTimeout(heading._swapTimer);
+      heading._swapTimer = setTimeout(() => heading.classList.remove('heading-swap'), 650);
+    }
   }
 
   // Lets visual widgets (e.g. sliding range indicators) re-measure now
@@ -582,6 +590,8 @@ function refreshLive(){
     initStatsToggle();
     // Scroll reveals + entrance choreography gate (progressive enhancement).
     initReveals();
+    // Shared liquid press waves for navigation and controls.
+    initPressEffects();
     // Theme next: charts read the active palette at creation and on change.
     initTheme(applyChartTheme);
   // Saved tab selections next, strictly before any data fetch: the initial

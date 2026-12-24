@@ -1379,23 +1379,157 @@ select {
   backdrop-filter: blur(18px) saturate(130%);
 }
 
+/* Interaction choreography: view swaps, theme changes and press feedback. */
+.app-workspace { view-transition-name: workspace; }
+.tabbar { view-transition-name: primary-navigation; }
+::view-transition-image-pair(root),
+::view-transition-image-pair(workspace),
+::view-transition-image-pair(primary-navigation) { isolation: auto; }
+::view-transition-old(root),
+::view-transition-old(workspace),
+::view-transition-old(primary-navigation) {
+  animation: transition-old-out 300ms cubic-bezier(.4, 0, 1, 1) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root),
+::view-transition-new(workspace),
+::view-transition-new(primary-navigation) {
+  animation: transition-new-in 520ms cubic-bezier(.22, 1, .36, 1) both;
+  mix-blend-mode: normal;
+}
+@keyframes transition-old-out {
+  to { opacity: 0; transform: scale(.992); filter: blur(8px); }
+}
+@keyframes transition-new-in {
+  from { opacity: 0; transform: scale(1.008); filter: blur(12px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+body { transition: background-color 520ms ease, color 380ms ease; }
+:is(.panel, .solar-command, .output-command, .system-command, .gen-card, .stat-card, .system-ledger) {
+  transition:
+    transform 300ms cubic-bezier(.22, 1, .36, 1),
+    border-color 420ms ease,
+    box-shadow 300ms cubic-bezier(.22, 1, .36, 1),
+    background-color 520ms ease,
+    color 380ms ease;
+}
+:is(.pill, .weather-chip, .theme-toggle, .range-toggle, .range-toggle button, select, input, .stats-toggle, .export-link) {
+  transition:
+    transform 220ms cubic-bezier(.22, 1, .36, 1),
+    color 320ms ease,
+    background-color 420ms ease,
+    border-color 420ms ease,
+    box-shadow 320ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.pill, .weather-chip, .theme-toggle, .stats-toggle, .export-link):hover { transform: translateY(-1px); }
+  .meta-row dd { transition: transform 260ms cubic-bezier(.22, 1, .36, 1), color 260ms ease; }
+  .meta-row:hover dd { transform: translateX(-2px); color: var(--text); }
+}
+
+.tabbar button.active { animation: nav-liquid-select 540ms cubic-bezier(.22, 1, .36, 1) both; }
+.tabbar button.active svg { animation: nav-icon-arrive 560ms cubic-bezier(.34, 1.56, .64, 1) both !important; }
+@keyframes nav-liquid-select {
+  0% { transform: scale(.9); filter: blur(4px); }
+  55% { transform: scale(1.025); filter: blur(0); }
+  100% { transform: none; }
+}
+@keyframes nav-icon-arrive {
+  0% { transform: scale(.6) rotate(-18deg); opacity: .35; }
+  65% { transform: scale(1.14) rotate(4deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+.heading-swap .view-kicker { animation: heading-line-in 420ms cubic-bezier(.22, 1, .36, 1) both; }
+.heading-swap h1 { animation: heading-line-in 520ms cubic-bezier(.22, 1, .36, 1) 45ms both; }
+.heading-swap p { animation: heading-line-in 560ms cubic-bezier(.22, 1, .36, 1) 90ms both; }
+@keyframes heading-line-in {
+  from { opacity: 0; transform: translateY(9px); filter: blur(5px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+.theme-changing .theme-toggle { animation: theme-control-orbit 620ms cubic-bezier(.34, 1.56, .64, 1) both; }
+.theme-changing .brand-mark { animation: theme-solar-pulse 720ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes theme-control-orbit {
+  0% { transform: rotate(0) scale(1); }
+  48% { transform: rotate(150deg) scale(.88); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes theme-solar-pulse {
+  0%, 100% { transform: scale(1); filter: blur(0); }
+  45% { transform: scale(1.12); filter: drop-shadow(0 0 14px var(--accent-line)); }
+}
+
+.motion-press { position: relative; overflow: hidden; isolation: isolate; }
+.motion-ripple {
+  position: absolute;
+  left: var(--ripple-x);
+  top: var(--ripple-y);
+  z-index: 8;
+  width: var(--ripple-size);
+  height: var(--ripple-size);
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  animation: motion-ripple-out 680ms cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes motion-ripple-out {
+  0% { opacity: .16; transform: translate(-50%, -50%) scale(0); }
+  55% { opacity: .1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+
+.dot.live { animation: live-dot-breathe 3s ease-in-out infinite; }
+@keyframes live-dot-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 0%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 10%, transparent); }
+}
+.weather-overlay.open .weather-card-icon { animation: weather-icon-float 4s ease-in-out infinite; }
+@keyframes weather-icon-float {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+
 @media (max-width: 620px) {
   .app-shell::before { opacity: .34; filter: blur(58px); }
   .solar-command::after { opacity: .34; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(workspace),
+  ::view-transition-new(workspace),
+  ::view-transition-old(primary-navigation),
+  ::view-transition-new(primary-navigation) { animation-duration: .01ms !important; }
   .app-shell::before,
   .solar-command::after,
   .output-command::before { animation: none !important; }
   .view.active,
   .view.active > *,
+  .heading-swap > *,
+  .theme-changing .theme-toggle,
+  .theme-changing .brand-mark,
+  .tabbar button.active,
+  .tabbar button.active svg,
+  .dot.live,
+  .weather-overlay.open .weather-card-icon,
   .weather-card,
   .weather-overlay.open .weather-card {
     animation: none !important;
     transition-duration: .01ms !important;
     filter: none !important;
   }
+  .motion-ripple { display: none !important; }
   :is(.panel, .solar-command, .output-command, .system-command, .gen-card, .stat-card, .system-ledger):hover {
     transform: none;
   }

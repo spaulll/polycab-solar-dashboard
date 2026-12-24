@@ -42,15 +42,41 @@ export function currentTheme(){
   return t === 'light' ? 'light' : 'dark';
 }
 
-// Single choke point for theme mutations: buttery crossfade via the View
-// Transitions API, instant fallback without it or under reduced motion.
+// Single choke point for theme mutations: a coordinated View Transition plus
+// a short-lived root class that lets controls and brand elements join the
+// same motion. Rapid clicks only let the newest transition clear the class.
+let themeTransitionId = 0;
 function withThemeTransition(mutate){
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!reduce && document.startViewTransition){
-    document.startViewTransition(mutate);
-  }else{
+  const root = document.documentElement;
+  const id = ++themeTransitionId;
+  if(reduce){
     mutate();
+    return;
   }
+
+  root.classList.add('theme-changing');
+  const finish = () => {
+    if(id !== themeTransitionId) return;
+    root.classList.remove('theme-changing');
+  };
+  const fallback = setTimeout(finish, 1200);
+
+  if(document.startViewTransition){
+    try{
+      const transition = document.startViewTransition(mutate);
+      transition.finished.finally(() => {
+        clearTimeout(fallback);
+        finish();
+      });
+      return;
+    }catch(e){}
+  }
+  mutate();
+  setTimeout(() => {
+    clearTimeout(fallback);
+    finish();
+  }, 520);
 }
 
 function syncToggleLabel(pref = themePreference(), resolved = currentTheme()){
