@@ -8,11 +8,12 @@
 (function(){
   var pref = null;
   try { pref = localStorage.getItem('theme'); } catch(e){}
-  if(pref !== 'light' && pref !== 'dark' && pref !== 'auto') pref = 'auto';
-  var resolved = pref;
-  if(pref === 'auto') resolved = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  if(pref !== 'light' && pref !== 'dark'){
+    pref = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    try { localStorage.setItem('theme', pref); } catch(e){}
+  }
   document.documentElement.setAttribute('data-theme-mode', pref);
-  document.documentElement.setAttribute('data-theme', resolved);
+  document.documentElement.setAttribute('data-theme', pref);
   // Start phones in the inexpensive probing tier before CSS paints; the
   // runtime scheduler upgrades capable devices after measuring real frames.
   if(window.matchMedia && matchMedia('(max-width: 620px)').matches){
@@ -64,20 +65,6 @@
     <symbol id="i-theme-moon" viewBox="0 0 24 24">
       <path d="M18.6 15.1A8.2 8.2 0 0 1 8.9 5.4a8.2 8.2 0 1 0 9.7 9.7z"
             fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="i-theme-auto" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="1.5"/>
-      <path d="M12 4.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/>
-      <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-        <line x1="12" y1="1.6" x2="12" y2="3.2"/>
-        <line x1="12" y1="20.8" x2="12" y2="22.4"/>
-        <line x1="1.6" y1="12" x2="3.2" y2="12"/>
-        <line x1="20.8" y1="12" x2="22.4" y2="12"/>
-        <line x1="4.7" y1="4.7" x2="5.8" y2="5.8"/>
-        <line x1="18.2" y1="18.2" x2="19.3" y2="19.3"/>
-        <line x1="4.7" y1="19.3" x2="5.8" y2="18.2"/>
-        <line x1="18.2" y1="5.8" x2="19.3" y2="4.7"/>
-      </g>
     </symbol>
     <symbol id="i-moon" viewBox="0 0 24 24">
       <path d="M18.6 15.1A8.2 8.2 0 0 1 8.9 5.4a8.2 8.2 0 1 0 9.7 9.7z"
@@ -214,10 +201,9 @@
         <span class="dot down" id="connDot"></span>
         <span id="connText">connecting…</span>
       </div>
-      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Theme: auto (click for light mode)" title="Theme: auto, click for light">
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Theme: light, click for dark mode" title="Theme: light, click for dark">
         <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-sun"/></svg>
         <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-moon"/></svg>
-        <svg class="theme-icon-auto" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-theme-auto"/></svg>
       </button>
     </div>
   </aside>

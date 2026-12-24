@@ -1,49 +1,42 @@
-// Theme handling: three preferences (light | dark | auto) resolved to a
-// light/dark <html data-theme> for styling. The preference lives in
-// localStorage under 'theme'; missing/invalid means 'auto' (follow the OS),
-// so first-time visitors track the system with zero clicks. data-theme-mode
-// keeps the raw preference for the toggle icon; data-theme keeps the
-// resolved value for CSS. `onChange` fires with the resolved theme after
-// every applied change so consumers with canvas state outside CSS (Chart.js
-// colors) can re-render.
+// Two-state theme handling: light <-> dark.
 //
-// Every mutation is synchronous so the control never feels delayed. CSS
-// color transitions and a short-lived root class provide the choreography
-// without waiting for a full-page snapshot.
+// The stored preference is always explicit. Legacy `auto` values and first
+// visits are resolved once from the operating system, then persisted as a
+// fixed light/dark choice. Theme surfaces update synchronously; Chart.js
+// recolors on the following frame so canvas work never delays the click.
 
 const STORAGE_KEY = 'theme';
-const MODES = ['light', 'dark', 'auto'];
-const CYCLE = { light: 'dark', dark: 'auto', auto: 'light' };
-const mq = window.matchMedia('(prefers-color-scheme: dark)');
+const MODES = ['light', 'dark'];
+const CYCLE = { light: 'dark', dark: 'light' };
 
-function systemTheme(){
-  return mq.matches ? 'dark' : 'light';
+function initialTheme(){
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function readPreference(){
   try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    return MODES.includes(v) ? v : 'auto';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if(MODES.includes(stored)) return stored;
+    const migrated = initialTheme();
+    localStorage.setItem(STORAGE_KEY, migrated);
+    return migrated;
   } catch(e){
-    return 'auto';
+    return initialTheme();
   }
 }
 
 export function themePreference(){
-  return document.documentElement.getAttribute('data-theme-mode') === 'light'
-    ? 'light'
-    : document.documentElement.getAttribute('data-theme-mode') === 'dark'
-      ? 'dark'
-      : 'auto';
+  return document.documentElement.getAttribute('data-theme-mode') === 'dark'
+    ? 'dark'
+    : 'light';
 }
 
 export function currentTheme(){
-  const t = document.documentElement.getAttribute('data-theme');
-  return t === 'light' ? 'light' : 'dark';
+  return document.documentElement.getAttribute('data-theme') === 'dark'
+    ? 'dark'
+    : 'light';
 }
 
-// Theme data changes immediately. The root class coordinates the orbit and
-// brand pulse while CSS transitions surfaces and Chart.js updates its canvas.
 let themeTransitionId = 0;
 function withThemeTransition(mutate){
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,62 +52,40 @@ function withThemeTransition(mutate){
   }, 620);
 }
 
-function syncToggleLabel(pref = themePreference(), resolved = currentTheme()){
-  const next = CYCLE[pref] ?? 'light';
+function syncToggleLabel(pref = themePreference()){
+  const next = CYCLE[pref];
   const btn = document.getElementById('themeToggle');
   if(!btn) return;
-  const prefLabel = pref === 'auto' ? `auto (system ${resolved})` : pref;
-  btn.setAttribute('aria-label', `Theme: ${prefLabel}, click for ${next} mode`);
-  btn.setAttribute('title', `Theme: ${prefLabel}, click for ${next}`);
-}
-
-function applyResolved(resolved){
-  withThemeTransition(() => {
-    document.documentElement.setAttribute('data-theme', resolved);
-  });
-  syncToggleLabel('auto', resolved);
+  btn.setAttribute('aria-label', `Theme: ${pref}, click for ${next} mode`);
+  btn.setAttribute('title', `Theme: ${pref}, click for ${next}`);
 }
 
 function scheduleThemeConsumer(onChange, resolved){
   if(!onChange) return;
-  // Let CSS surfaces paint the new theme before Chart.js rebuilds multiple
-  // canvas datasets. Two RAFs guarantee one visible frame in between.
+  // Let CSS surfaces paint before Chart.js rebuilds several canvas datasets.
   requestAnimationFrame(() => requestAnimationFrame(() => onChange(resolved)));
 }
 
 function applyPreference(pref, onChange){
-  const resolved = pref === 'auto' ? systemTheme() : pref;
   withThemeTransition(() => {
     document.documentElement.setAttribute('data-theme-mode', pref);
-    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-theme', pref);
   });
-  syncToggleLabel(pref, resolved);
-  scheduleThemeConsumer(onChange, resolved);
+  syncToggleLabel(pref);
+  scheduleThemeConsumer(onChange, pref);
 }
 
 export function initTheme(onChange){
-  // The inline bootstrap in index.html already set data-theme-mode +
-  // data-theme pre-CSS; re-sync here so the toggle label and charts match.
   const initial = readPreference();
   document.documentElement.setAttribute('data-theme-mode', initial);
-  document.documentElement.setAttribute(
-    'data-theme', initial === 'auto' ? systemTheme() : initial);
-  syncToggleLabel();
-  // Consumers with canvas state outside CSS (Chart.js colors) must also
-  // match the initial theme -- not just the theme after a change.
-  onChange?.(currentTheme());
+  document.documentElement.setAttribute('data-theme', initial);
+  syncToggleLabel(initial);
+  // Initial canvas setup runs immediately; no user interaction is waiting.
+  onChange?.(initial);
 
   document.getElementById('themeToggle').addEventListener('click', () => {
-    const next = CYCLE[themePreference()] ?? 'light';
+    const next = CYCLE[themePreference()];
     try { localStorage.setItem(STORAGE_KEY, next); } catch(e){}
     applyPreference(next, onChange);
-  });
-
-  // Follow the system only while the preference is 'auto'.
-  mq.addEventListener('change', () => {
-    if(themePreference() !== 'auto') return;
-    const resolved = systemTheme();
-    applyResolved(resolved);
-    onChange?.(resolved);
   });
 }
