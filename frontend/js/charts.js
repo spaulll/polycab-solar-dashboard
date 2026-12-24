@@ -51,8 +51,8 @@ function ambientAnim(ms = 450){
   return { duration: ms, easing: 'easeOutQuart' };
 }
 
-const SOLAR_RGB = '242,184,75';     // premium amber -- Solar Input
-const INVERTER_RGB = '143,163,184'; // desaturated steel -- Inverter Power
+const SOLAR_RGB = '216,243,106';    // Helio citron -- Solar Input
+const INVERTER_RGB = '145,184,173'; // muted mineral teal -- Inverter Power
 const rgba = (rgb, a) => `rgba(${rgb},${a})`;
 
 // Vertical alpha ramp behind filled areas (amber/steel family). Scriptable,
@@ -79,34 +79,33 @@ const CHART_THEMES = {
   dark: {
     solarRgb: SOLAR_RGB,
     inverterRgb: INVERTER_RGB,
-    text: '#a8b0bc',
+    text: '#a1a99a',
     // rgb triplet of `text` above -- lets neutral series join rgba() alpha
     // blends (weather-impact "cloudy" class) without a new hue.
-    textRgb: '168,176,188',
-    grid: 'rgba(244,242,237,0.06)',
-    axisTitle: '#6e7683',
-    tooltipBg: '#181d26',
-    tooltipBorder: 'rgba(255,255,255,0.15)',
-    tooltipTitle: '#f4f2ed',
-    tooltipBody: '#a8b0bc',
-    dayLine: 'rgba(244,242,237,0.14)',
-    dayLabel: '#a8b0bc',
+    textRgb: '161,169,154',
+    grid: 'rgba(242,245,234,0.07)',
+    axisTitle: '#687062',
+    tooltipBg: '#191d16',
+    tooltipBorder: 'rgba(238,243,226,0.18)',
+    tooltipTitle: '#f2f5ea',
+    tooltipBody: '#a1a99a',
+    dayLine: 'rgba(242,245,234,0.14)',
+    dayLabel: '#a1a99a',
   },
   light: {
-    // Series match the CSS accents: bronze-amber solar, deep steel inverter
-    // (kept cool on purpose against the warm paper surfaces).
-    solarRgb: '180,83,9',
-    inverterRgb: '79,107,132',
-    text: '#5b544a',
-    textRgb: '91,84,74',
-    grid: 'rgba(25,21,17,0.08)',
-    axisTitle: '#8c8478',
-    tooltipBg: '#ffffff',
-    tooltipBorder: '#cfc6b8',
-    tooltipTitle: '#191511',
-    tooltipBody: '#5b544a',
-    dayLine: 'rgba(25,21,17,0.16)',
-    dayLabel: '#5b544a',
+    // Deep botanical variants hold contrast on porcelain surfaces.
+    solarRgb: '73,103,13',
+    inverterRgb: '62,113,102',
+    text: '#5c6757',
+    textRgb: '92,103,87',
+    grid: 'rgba(22,32,18,0.09)',
+    axisTitle: '#828b7b',
+    tooltipBg: '#f9faf5',
+    tooltipBorder: 'rgba(28,36,22,0.2)',
+    tooltipTitle: '#162012',
+    tooltipBody: '#5c6757',
+    dayLine: 'rgba(22,32,18,0.17)',
+    dayLabel: '#5c6757',
   },
 };
 
@@ -212,11 +211,11 @@ const powerChart = new Chart(el('powerChart').getContext('2d'), {
         },
       },
       tooltip: {
-        backgroundColor: '#191c20',
-        borderColor: '#34383f',
+        backgroundColor: '#191d16',
+        borderColor: '#31382c',
         borderWidth: 1,
-        titleColor: '#e9e7e2',
-        bodyColor: '#9aa1a9',
+        titleColor: '#f2f5ea',
+        bodyColor: '#a1a99a',
         padding: 10,
       }
     },
@@ -1071,11 +1070,11 @@ const cumulativeChart = new Chart(el('cumulativeChart').getContext('2d'), {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#191c20',
-        borderColor: '#34383f',
+        backgroundColor: '#191d16',
+        borderColor: '#31382c',
         borderWidth: 1,
-        titleColor: '#e9e7e2',
-        bodyColor: '#9aa1a9',
+        titleColor: '#f2f5ea',
+        bodyColor: '#a1a99a',
         padding: 10,
         callbacks: {
           title: items => fmtDayLabel(items[0]?.label ?? ''),
@@ -1170,11 +1169,11 @@ const monthlyChart = new Chart(el('monthlyChart').getContext('2d'), {
         },
       },
       tooltip: {
-        backgroundColor: '#191c20',
-        borderColor: '#34383f',
+        backgroundColor: '#191d16',
+        borderColor: '#31382c',
         borderWidth: 1,
-        titleColor: '#e9e7e2',
-        bodyColor: '#9aa1a9',
+        titleColor: '#f2f5ea',
+        bodyColor: '#a1a99a',
         padding: 10,
         callbacks: {
           title: items => fmtMonthLong(items[0]?.label ?? ''),
@@ -1413,11 +1412,11 @@ const tempChart = new Chart(el('tempChart').getContext('2d'), {
         },
       },
       tooltip: {
-        backgroundColor: '#191c20',
-        borderColor: '#34383f',
+        backgroundColor: '#191d16',
+        borderColor: '#31382c',
         borderWidth: 1,
-        titleColor: '#e9e7e2',
-        bodyColor: '#9aa1a9',
+        titleColor: '#f2f5ea',
+        bodyColor: '#a1a99a',
         padding: 10,
       }
     },
