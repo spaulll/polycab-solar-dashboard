@@ -247,7 +247,7 @@ button, input, select { font: inherit; }
   display: block;
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: clamp(8px, 0.7vw, 10px);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -264,7 +264,7 @@ button, input, select { font: inherit; }
   max-width: 560px;
   margin: 0;
   color: var(--dim);
-  font-size: 13px;
+  font-size: clamp(12px, 1.05vw, 14px);
 }
 .topbar-right {
   display: flex;
@@ -497,12 +497,12 @@ footer { animation: none; }
   margin-top: 5px;
   color: var(--text);
   font-family: var(--display);
-  font-size: 18px;
+  font-size: clamp(15px, 1.35vw, 19px);
   font-weight: 500;
   letter-spacing: -0.035em;
   text-transform: none;
 }
-.panel-subtitle { color: var(--accent); font-size: 9px; }
+.panel-subtitle { color: var(--accent); font-size: clamp(8px, .7vw, 10px); }
 .panel-body { padding: 24px; }
 .chart-holder { height: 340px; padding: 18px 20px 16px; background: transparent; }
 .chart-holder.small { height: 230px; }
@@ -568,7 +568,7 @@ select, .date-range input[type="date"] {
   background: var(--panel-2);
   box-shadow: none;
 }
-.stat-label, .gen-label { color: var(--faint); font-size: 9px; letter-spacing: 0.12em; }
+.stat-label, .gen-label { color: var(--faint); font-size: clamp(8px, .72vw, 10px); letter-spacing: 0.12em; }
 .stat-value { font-family: var(--display); font-weight: 500; letter-spacing: -0.04em; }
 
 /* Archive */
@@ -613,7 +613,7 @@ select, .date-range input[type="date"] {
 .gen-card.primary .gen-value.accent,
 .gen-card.primary .gen-sub { color: #17200c; }
 .gen-card.primary .gen-value { margin-top: auto; font-size: clamp(44px, 5vw, 68px); }
-.gen-value { margin-top: 12px; font-family: var(--display); font-size: 25px; font-weight: 500; letter-spacing: -0.045em; }
+.gen-value { margin-top: 12px; font-family: var(--display); font-size: clamp(21px, 2.1vw, 28px); font-weight: 500; letter-spacing: -0.045em; }
 .gen-card.wide { border-radius: 18px 32px 32px 18px; }
 .gen-alt { margin-top: 10px; }
 
@@ -624,8 +624,8 @@ select, .date-range input[type="date"] {
 }
 .archive-daily { grid-column: span 7; border-radius: 12px 32px 32px 32px; }
 .archive-cumulative { grid-column: span 5; border-radius: 32px 12px 32px 32px; }
-.archive-monthly { grid-column: 1 / -1; border-radius: 32px 32px 12px 32px; }
-.archive-weather { grid-column: 1 / -1; }
+.archive-monthly { grid-column: span 7; border-radius: 32px 32px 12px 32px; }
+.archive-weather { grid-column: span 5; border-radius: 32px 12px 32px 32px; }
 .panel-foot { border-color: var(--line); }
 
 .year-ledger {
@@ -657,7 +657,7 @@ select, .date-range input[type="date"] {
 .impact-workbench {
   grid-column: span 4;
   min-width: 0;
-  padding: 24px;
+  padding: 20px 22px;
   border: 1px solid var(--line);
   border-radius: 12px 32px 32px 32px;
   color: var(--hero-ink);
@@ -665,17 +665,19 @@ select, .date-range input[type="date"] {
 }
 .insights-bento:has(.impact-workbench[hidden]) .yield-workbench { grid-column: 1 / -1; }
 .impact-workbench .command-label { color: #394711; }
-.impact-hero { margin: 30px 0 22px; display: flex; flex-direction: column; }
+.impact-hero { margin: 18px 0 14px; display: flex; flex-direction: column; }
 .impact-hero span { font-size: 10px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
-.impact-hero strong { margin: 8px 0; font-family: var(--display); font-size: clamp(42px, 5vw, 64px); font-weight: 500; line-height: 1; letter-spacing: -.06em; }
+.impact-hero strong { margin: 7px 0; font-family: var(--display); font-size: clamp(40px, 4.2vw, 58px); font-weight: 500; line-height: 1; letter-spacing: -.06em; }
 .impact-hero small { opacity: .7; }
+.impact-workbench .meta-list { margin-top: 8px; }
+.impact-workbench .meta-row { padding: 6px 0; }
 .impact-workbench .meta-list, .impact-workbench .meta-row { border-color: rgba(23,32,12,.18); }
 .impact-workbench .meta-row dt, .impact-workbench .meta-row dd { color: #17200c; }
 .efficiency-workbench {
   grid-column: 1 / -1;
   border-radius: 32px 32px 12px 32px;
 }
-.efficiency-workbench .panel-body { min-height: 0; display: block; }
+.efficiency-workbench .panel-body { min-height: 0; display: grid; }
 .efficiency-workbench .insight-triptych { width: 100%; }
 .temperature-workbench {
   grid-column: 1 / -1;
@@ -720,7 +722,7 @@ select, .date-range input[type="date"] {
 /* Metadata and dialogs */
 .meta-list { border-color: var(--line); }
 .meta-row { border-color: var(--line); }
-.meta-row dt, .err-label, .pc-label, .insight-label { font-size: 9px; letter-spacing: .11em; }
+.meta-row dt, .err-label, .pc-label, .insight-label { font-size: clamp(8px, .7vw, 10px); letter-spacing: .11em; }
 .meta-row dd { color: var(--text); }
 .weather-overlay { background: rgba(5,7,4,.62); backdrop-filter: blur(14px); }
 .weather-card { border-color: var(--line); border-radius: 28px 28px 0 0; background: var(--panel); }
@@ -809,7 +811,7 @@ footer {
   .live-signal-column { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto; }
   .output-command, .system-command { min-height: 220px; }
   .gauge-row { min-height: 145px; }
-  .archive-daily, .archive-cumulative { grid-column: 1 / -1; }
+  .archive-daily, .archive-cumulative, .archive-monthly, .archive-weather { grid-column: 1 / -1; }
   .year-ledger { grid-template-columns: minmax(0, 1fr); }
   .system-ledger { border-radius: 12px 28px 28px 28px; }
   .yield-workbench, .impact-workbench, .efficiency-workbench, .temperature-workbench { grid-column: 1 / -1; }
@@ -818,23 +820,41 @@ footer {
 
 @media (max-width: 620px) {
   .app-sidebar {
-    height: auto;
+    height: 64px;
     padding: 13px 14px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
   .app-sidebar .tabbar {
-    position: static;
-    order: 3;
-    width: 100%;
-    margin: 11px 0 0;
-    padding: 4px;
-    flex: 1 0 100%;
-    transform: none;
-    box-shadow: none;
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    z-index: 100;
+    order: initial;
+    width: auto;
+    margin: 0;
+    padding: 6px;
+    flex: none;
+    gap: 3px;
+    transform: translateX(-50%);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--panel) 82%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 18px 48px rgba(0,0,0,.3);
+    backdrop-filter: blur(18px) saturate(130%);
   }
-  .app-sidebar .tabbar button { width: auto; flex: 1 1 0; }
+  .app-sidebar .tabbar button {
+    width: 60px;
+    min-height: 48px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+  }
+  .app-sidebar .tabbar button svg { width: 20px; height: 20px; }
+  .app-sidebar .nav-copy { display: none; }
   .brand-text span { font-size: 8px; }
-  .app-workspace { padding: 24px 14px 32px; }
+  .app-workspace { padding: 24px 14px calc(96px + env(safe-area-inset-bottom, 0px)); }
   .topbar { margin-bottom: 20px; padding-bottom: 18px; flex-direction: column; gap: 18px; }
   .view-heading h1 { margin-top: 5px; font-size: clamp(34px, 11vw, 46px); }
   .view-heading p { font-size: 12px; }
@@ -862,7 +882,7 @@ footer {
   .power-story { margin-top: 10px; border-radius: 10px 24px 24px 24px; }
   .panel { border-radius: 22px; }
   .panel-head { min-height: 0; padding: 17px 16px; }
-  .panel-title { font-size: 16px; }
+  .panel-title { font-size: clamp(15px, 4.5vw, 17px); }
   .panel-body { padding: 18px 16px; }
   .panel-head:has(.range-toggle), .panel-head:has(.date-range) { flex-direction: column; align-items: stretch; }
   .range-toggle { display: flex; }
@@ -878,14 +898,14 @@ footer {
   }
   .gen-card { min-height: 105px; padding: 16px; }
   .gen-card.primary { min-height: 210px; border-radius: 24px 24px 12px 24px; }
-  .gen-card.primary .gen-value { font-size: 52px; }
+  .gen-card.primary .gen-value { font-size: clamp(44px, 14vw, 54px); }
   .gen-card.wide { border-radius: 12px 24px 24px 24px; }
   .archive-grid, .year-ledger, .insights-bento { gap: 10px; }
   .archive-daily, .archive-cumulative, .archive-monthly, .archive-weather,
   .heatmap-fit, .yield-workbench, .efficiency-workbench, .temperature-workbench { border-radius: 22px; }
   .system-ledger, .impact-workbench { border-radius: 10px 24px 24px 24px; }
   .insight-triptych { grid-template-columns: minmax(0,1fr); }
-  .efficiency-workbench .panel-body { min-height: 0; display: block; }
+  .efficiency-workbench .panel-body { min-height: 0; display: grid; }
   .temperature-workbench { display: block; }
   .temperature-workbench .thermal-summary { border-right: 0; }
   .insight-triptych .insight, .insight-triptych .insight + .insight {
