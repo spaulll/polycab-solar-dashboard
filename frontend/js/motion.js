@@ -169,6 +169,124 @@ function swapText(el, text){
   if(!firstPaint) pop(el);
 }
 
+// ---------- Liquid cursor glow ----------
+// Desktop/fine-pointer only. One fixed overlay trails the pointer with a
+// springy lerp and stretches along its velocity vector. It never participates
+// in hit testing, and reduced-motion/touch devices do not create it at all.
+let cursorGlowInit = false;
+function initLiquidCursorGlow(){
+  if(cursorGlowInit || prefersReducedMotion()) return;
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  if(!finePointer.matches) return;
+  cursorGlowInit = true;
+
+  const glow = document.createElement('div');
+  glow.className = 'liquid-cursor-glow';
+  glow.setAttribute('aria-hidden', 'true');
+  const glowHost = document.querySelector?.('.app-shell') || document.body;
+  glowHost.appendChild(glow);
+
+  const surfaceSelector = [
+    '.panel', '.solar-command', '.output-command', '.system-command',
+    '.gen-card', '.stat-card', '.system-ledger', '.stats-toggle',
+    '.weather-card', '.tabbar', '.app-sidebar',
+  ].join(',');
+  const controlSelector = 'button, a, input, select, .weather-chip, .export-link';
+
+  let x = null;
+  let y = null;
+  let targetX = 0;
+  let targetY = 0;
+  let lastX = 0;
+  let lastY = 0;
+  let angle = 0;
+  let targetAngle = 0;
+  let stretchX = 1;
+  let stretchY = 1;
+  let targetStretchX = 1;
+  let targetStretchY = 1;
+  let frame = 0;
+
+  const schedule = () => {
+    if(!frame) frame = requestAnimationFrame(render);
+  };
+
+  const render = () => {
+    frame = 0;
+    if(x === null || y === null) return;
+
+    const dx = targetX - x;
+    const dy = targetY - y;
+    x += dx * 0.16;
+    y += dy * 0.16;
+
+    const angleDelta = ((targetAngle - angle + 540) % 360) - 180;
+    angle += angleDelta * 0.16;
+    stretchX += (targetStretchX - stretchX) * 0.18;
+    stretchY += (targetStretchY - stretchY) * 0.18;
+    targetStretchX += (1 - targetStretchX) * 0.1;
+    targetStretchY += (1 - targetStretchY) * 0.1;
+
+    glow.style.transform = [
+      `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`,
+      'translate3d(-50%, -50%, 0)',
+      `rotate(${angle.toFixed(2)}deg)`,
+      `scale3d(${stretchX.toFixed(4)}, ${stretchY.toFixed(4)}, 1)`,
+    ].join(' ');
+
+    const unsettled = Math.abs(dx) > 0.12 || Math.abs(dy) > 0.12
+      || Math.abs(angleDelta) > 0.12
+      || Math.abs(stretchX - 1) > 0.002
+      || Math.abs(stretchY - 1) > 0.002
+      || Math.abs(targetStretchX - 1) > 0.002
+      || Math.abs(targetStretchY - 1) > 0.002;
+    if(unsettled) schedule();
+  };
+
+  const hide = () => {
+    glow.classList.remove('is-visible', 'is-over-surface', 'is-over-control');
+    targetStretchX = 1;
+    targetStretchY = 1;
+    schedule();
+  };
+
+  window.addEventListener('pointermove', e => {
+    if(e.pointerType === 'touch') return;
+    targetX = e.clientX;
+    targetY = e.clientY;
+
+    if(x === null){
+      x = targetX;
+      y = targetY;
+      lastX = targetX;
+      lastY = targetY;
+    }
+
+    const vx = targetX - lastX;
+    const vy = targetY - lastY;
+    const speed = Math.min(64, Math.hypot(vx, vy));
+    if(speed > 0.5) targetAngle = Math.atan2(vy, vx) * 180 / Math.PI;
+    targetStretchX = 1 + Math.min(0.2, speed * 0.0032);
+    targetStretchY = 1 - Math.min(0.09, speed * 0.0015);
+    lastX = targetX;
+    lastY = targetY;
+
+    const target = e.target;
+    glow.classList.add('is-visible');
+    glow.classList.toggle('is-over-surface', Boolean(target?.closest?.(surfaceSelector)));
+    glow.classList.toggle('is-over-control', Boolean(target?.closest?.(controlSelector)));
+    schedule();
+  }, { passive: true });
+
+  window.addEventListener('mouseout', e => {
+    if(!e.relatedTarget) hide();
+  }, { passive: true });
+  window.addEventListener('blur', hide);
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden) hide();
+  });
+}
+
 // ---------- Pointer press waves ----------
 // A single delegated listener gives every primary control the same fluid
 // response without adding listeners to each button. The wave uses only
@@ -200,4 +318,4 @@ function initPressEffects(){
   }, { passive: true });
 }
 
-export { tweenNumber, initReveals, initPressEffects, pop, swapText };
+export { tweenNumber, initReveals, initPressEffects, initLiquidCursorGlow, pop, swapText };

@@ -31,7 +31,7 @@ import { initGlance } from './glance.js';
 import { loadDbHealth } from './dbhealth.js';
 import { initHeatmap, renderHeatmap } from './heatmap.js';
 import { initStatsToggle } from './statsToggle.js';
-import { initReveals, initPressEffects } from './motion.js';
+import { initReveals, initPressEffects, initLiquidCursorGlow } from './motion.js';
 import { toast } from './toast.js';
 import { initPullToRefresh } from './pullRefresh.js';
 import { initMobileMotion, mobileUsesLocalTransitions } from './mobileMotion.js';
@@ -601,6 +601,9 @@ function refreshLive(){
     initReveals();
     // Shared liquid press waves for navigation and controls.
     initPressEffects();
+    // Fine-pointer desktops get a soft, theme-aware glow that trails the
+    // cursor. Touch and reduced-motion devices skip it entirely.
+    initLiquidCursorGlow();
     // Theme next: charts read the active palette at creation and on change.
     initTheme(applyChartTheme);
   // Saved tab selections next, strictly before any data fetch: the initial
