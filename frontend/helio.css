@@ -1624,12 +1624,8 @@ body { transition: background-color 520ms ease, color 380ms ease; }
     background: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    border-bottom: 1px solid var(--line-strong);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, .05),
-      inset 0 -1px 0 rgba(0, 0, 0, .22),
-      0 12px 28px rgba(0, 0, 0, .18),
-      0 3px 8px rgba(0, 0, 0, .12);
+    border-bottom: 1px solid var(--line);
+    box-shadow: none;
     transition:
       top 420ms cubic-bezier(.22, 1, .36, 1),
       padding-inline 420ms cubic-bezier(.22, 1, .36, 1),
@@ -1675,13 +1671,6 @@ body { transition: background-color 520ms ease, color 380ms ease; }
       inset 0 -1px 0 rgba(0, 0, 0, .22),
       0 12px 28px rgba(0, 0, 0, .18),
       0 3px 8px rgba(0, 0, 0, .12);
-  }
-  [data-theme="light"] .app-sidebar {
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, .8),
-      inset 0 -1px 0 rgba(51, 42, 30, .08),
-      0 12px 28px rgba(48, 39, 28, .14),
-      0 3px 8px rgba(48, 39, 28, .10);
   }
   [data-theme="light"] .app-sidebar.is-floating { box-shadow: none; }
   [data-theme="light"] .app-sidebar.is-floating::before {
