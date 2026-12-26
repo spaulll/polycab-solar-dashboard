@@ -94,13 +94,21 @@ button, input, select { font: inherit; }
   flex: none;
 }
 .brand-mark {
+  display: block;
   width: 38px;
   height: 38px;
-  padding: 9px;
+  padding: 0;
   flex: none;
-  border-radius: 50%;
-  color: #111608;
-  background: var(--accent);
+  overflow: visible;
+  border-radius: 10px;
+  background: transparent;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .18));
+  transform-origin: center;
+  transition: transform var(--dur-med) cubic-bezier(.22, 1, .36, 1), filter var(--dur-med) ease;
+}
+.brand:hover .brand-mark {
+  transform: translateY(-1px) scale(1.035);
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .24));
 }
 .brand-text { display: flex; flex-direction: column; gap: 1px; }
 .brand-text strong {
@@ -982,7 +990,7 @@ footer {
     background: var(--bg);
     backdrop-filter: none;
   }
-  .brand-mark { width: 34px; height: 34px; padding: 8px; }
+  .brand-mark { width: 34px; height: 34px; padding: 0; }
   .brand-text strong { font-size: 17px; }
   .tabbar {
     position: fixed;
