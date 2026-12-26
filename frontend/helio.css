@@ -1538,18 +1538,19 @@ footer {
     border-radius: 50%;
     pointer-events: none;
     opacity: 0;
-    mix-blend-mode: screen;
-    filter: blur(32px) saturate(118%);
     contain: layout paint style;
+    backface-visibility: hidden;
     will-change: transform, opacity;
     transform: translate3d(-100vw, -100vh, 0);
-    transition: opacity 360ms ease, filter 420ms ease;
+    transition: opacity 360ms ease;
   }
   .liquid-cursor-glow::before,
   .liquid-cursor-glow::after {
     content: "";
     position: absolute;
     pointer-events: none;
+    backface-visibility: hidden;
+    will-change: transform;
   }
   .liquid-cursor-glow::before {
     inset: 6%;
@@ -1574,37 +1575,25 @@ footer {
   .liquid-cursor-glow.is-visible::after { animation-play-state: running; }
   .liquid-cursor-glow.is-over-surface { opacity: .6; }
   .liquid-cursor-glow.is-over-surface::before { transform: scale(1.04); }
-  .liquid-cursor-glow.is-over-control {
-    opacity: .64;
-    filter: blur(28px) saturate(126%);
-  }
-  [data-theme="light"] .liquid-cursor-glow {
-    opacity: 0;
-    mix-blend-mode: multiply;
-    filter: blur(34px) saturate(104%);
-  }
+  .liquid-cursor-glow.is-over-control { opacity: .64; }
+  [data-theme="light"] .liquid-cursor-glow { opacity: 0; }
   [data-theme="light"] .liquid-cursor-glow.is-visible { opacity: .26; }
   [data-theme="light"] .liquid-cursor-glow.is-over-surface { opacity: .32; }
   [data-theme="light"] .liquid-cursor-glow.is-over-control { opacity: .36; }
 
-  /* Frosted surfaces let only a muted, blurred trace of the bottom-layer
-     aura through. Accent hero cards stay intentionally solid. */
+  /* The glow is pre-softened by its radial gradients. Surfaces only blend a
+     small amount of alpha, avoiding a live backdrop blur on every card while
+     preserving the same muted, diffused light. Accent heroes stay solid. */
   :is(.panel, .output-command, .system-command, .gen-card:not(.primary)) {
     background-color: color-mix(in srgb, var(--panel) 90%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(108%);
-    backdrop-filter: blur(14px) saturate(108%);
   }
   :is(.stat-card, .system-ledger) {
     background-color: color-mix(in srgb, var(--panel-2) 90%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(108%);
-    backdrop-filter: blur(14px) saturate(108%);
   }
   .solar-command {
     background:
       radial-gradient(circle at 50% 29%, var(--accent-dim), transparent 35%),
       linear-gradient(150deg, color-mix(in srgb, var(--panel-2) 82%, transparent), color-mix(in srgb, var(--panel) 90%, transparent));
-    -webkit-backdrop-filter: blur(14px) saturate(108%);
-    backdrop-filter: blur(14px) saturate(108%);
   }
   [data-theme="light"] :is(.panel, .output-command, .system-command, .gen-card:not(.primary)) {
     background-color: color-mix(in srgb, var(--panel) 95%, transparent);

@@ -205,6 +205,7 @@ function initLiquidCursorGlow(){
   let stretchY = 1;
   let targetStretchX = 1;
   let targetStretchY = 1;
+  let hoverTarget = null;
   let frame = 0;
 
   const schedule = () => {
@@ -245,6 +246,7 @@ function initLiquidCursorGlow(){
 
   const hide = () => {
     glow.classList.remove('is-visible', 'is-over-surface', 'is-over-control');
+    hoverTarget = null;
     targetStretchX = 1;
     targetStretchY = 1;
     schedule();
@@ -273,8 +275,11 @@ function initLiquidCursorGlow(){
 
     const target = e.target;
     glow.classList.add('is-visible');
-    glow.classList.toggle('is-over-surface', Boolean(target?.closest?.(surfaceSelector)));
-    glow.classList.toggle('is-over-control', Boolean(target?.closest?.(controlSelector)));
+    if(target !== hoverTarget){
+      hoverTarget = target;
+      glow.classList.toggle('is-over-surface', Boolean(target?.closest?.(surfaceSelector)));
+      glow.classList.toggle('is-over-control', Boolean(target?.closest?.(controlSelector)));
+    }
     schedule();
   }, { passive: true });
 
