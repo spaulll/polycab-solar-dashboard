@@ -24,7 +24,7 @@ import { initTheme } from './theme.js';
 import { applyChartTheme } from './charts.js';
 import { VIEWS, initRouter, navigate } from './router.js';
 import { initTiles, pushAndRender, seedFromReadings } from './tiles.js';
-import { initGauge, updateGauge, dimGauge } from './gauge.js';
+import { initGauge, updateGauge, dimGauge, startGaugeDemo } from './gauge.js';
 import { initErrors, noteError, noteRecovery } from './errors.js';
 import { initSegmented } from './segmented.js';
 import { initGlance } from './glance.js';
@@ -586,6 +586,11 @@ function refreshLive(){
     initTiles();
     // Live output gauge: build the SVG dial (needs no data to render).
     initGauge();
+    // Presentation-only loop for reviewing the instrument while the real
+    // inverter is asleep. It affects this browser tab only.
+    if(new URLSearchParams(window.location.search).get('gaugeDemo') === '1'){
+      startGaugeDemo();
+    }
     // Sliding indicators for every range toggle (visual only).
     initSegmented();
     // Today-at-a-glance mirror (no data source; observes live stats).

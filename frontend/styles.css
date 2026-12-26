@@ -1443,12 +1443,6 @@ select:hover{ color: var(--text); }
 
 .gauge-needle-shape{ fill: var(--accent); }
 
-.gauge-hub{
-  fill: var(--accent);
-  stroke: var(--panel);
-  stroke-width: 2;
-}
-
 .gauge-base{
   stroke: var(--line);
   stroke-width: 1;

@@ -256,14 +256,27 @@
           </section>
 
           <aside class="live-signal-column">
-            <section class="output-command">
-              <div class="command-label-row"><span class="command-label">Output signal</span><span class="signal-caption">Live AC</span></div>
+            <section class="output-command" id="outputCommand">
+              <div class="command-label-row">
+                <span class="command-label">Output signal</span>
+                <span class="signal-caption"><span class="signal-pulse" aria-hidden="true"></span><span id="gaugeSignalMode">Live AC</span></span>
+              </div>
               <div class="gauge-row">
-                <div class="gauge-panel" id="gaugePanel">
-                  <div class="gauge-body"><div class="gauge-dial" id="gaugeDial"></div><div class="gauge-readout"><p class="gauge-watts"><span class="num" id="gaugeValue">–</span><span class="unit">W</span></p><p class="gauge-rate" id="gaugeRate">&nbsp;</p></div></div>
-                </div>
-                <div class="mood-panel" id="gaugeMoodPanel">
-                  <div class="mood-body"><div class="mood-sky" aria-hidden="true"><div class="mood-halo"></div><div class="mood-stars"></div><div class="mood-sun"><div class="mood-rays"></div><div class="mood-rays fast"></div><div class="mood-orb"></div><div class="mood-burst"><span></span><span></span></div></div><div class="mood-cloud"></div><div class="mood-horizon"></div></div><p class="mood-word sr-only" id="gaugeMoodWord">Resting</p><p class="mood-sub sr-only" id="gaugeMoodSub">&nbsp;</p></div>
+                <div class="gauge-panel" id="gaugePanel" role="meter" aria-label="Live inverter output" aria-valuemin="0">
+                  <div class="gauge-body">
+                    <div class="gauge-visual">
+                      <div class="gauge-dial" id="gaugeDial"></div>
+                      <div class="gauge-readout">
+                        <span class="gauge-kicker">Instant output</span>
+                        <p class="gauge-watts"><span class="num" id="gaugeValue">–</span><span class="unit">W</span></p>
+                        <div class="gauge-state" id="gaugeMoodPanel"><span class="gauge-state-dot" aria-hidden="true"></span><span id="gaugeMoodWord">Resting</span></div>
+                      </div>
+                    </div>
+                    <div class="gauge-telemetry">
+                      <div class="gauge-metric"><span>Output rate</span><strong class="gauge-rate" id="gaugeRate">&nbsp;</strong></div>
+                      <div class="gauge-metric gauge-metric-end"><span>Load</span><strong class="gauge-load" id="gaugeMoodSub">&nbsp;</strong></div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>

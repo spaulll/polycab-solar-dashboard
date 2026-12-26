@@ -1,38 +1,10 @@
-// Output gauge + inverter mood: CSS-only speedometer in the spirit of
-// summerphil's "CSS only speedometer" (codepen.io/summerphil/pen/LbOwKX) —
-// a thick semicircular track, a colored value arc that sweeps with the
-// reading, a rotating needle, and a clean hairline base — rebuilt in pure
-// SVG + CSS on the repo's shared arc plumbing (svg.js), no vendored
-// library. Beside it sits a pure-CSS sky scene (halo, sun/moon, rays,
-// cloud, stars, horizon) over the mood word + capacity %, so the short/wide
-// single gauge card becomes two balanced squares.
+// Live inverter output gauge.
 //
-// Design rules for this widget:
-//   - Dial scale derives from the inverter's rated output (config.js):
-//     rounded up to the next whole kW (3600 W -> 0-4 kW dial). The gauge
-//     card tooltip carries the scale; faint ticks every 500 W anchor the
-//     needle. The mood card tooltip lists its levels.
-//   - Indicator = the pen's sweeping value arc (accent) + a thin needle at
-//     its leading edge, both driven by CSS transitions on transform /
-//     stroke-dashoffset, so motion stays on the compositor and collapses to
-//     an instant set under prefers-reduced-motion (CSS media query).
-//   - Mood = % of dial max: resting (0) → waking (<7%) → trickling (<30%)
-//     → cruising (<65%) → humming (<85%) → peaking (>=85%). Night (or a
-//     debug pin) overrides the word: sleeping at night, debug value while
-//     pinned. data-mood on the panel picks the sky state (data-level keeps
-//     the numeric 0–5 scale for tests); every state change cross-fades on
-//     long transform/opacity transitions while ambient layers (ray spin,
-//     cloud drift, twinkle, burst) loop independently — nothing pops, even
-//     when fast-forwarding through the whole day.
-//   - Colors are plain CSS custom properties resolved inside styles.css, so
-//     theme switches recolor the drawing with zero JS.
-//   - Honest degradation: a missing reading (or night mode) eases the
-//     needle to rest and shows '–' — never a fabricated 0 W. Night mode
-//     additionally dims both cards like the stat cards, shows
-//     'until sunrise' in the rate line, and parks the mood on sleeping.
-//
-// The SVG + sky are aria-hidden; the accessible surface is the DOM readout
-// (live watts + approximate kWh/h) plus the mood word, kept in lock-step.
+// The instrument uses a 270-degree "solar flux" orbit instead of a standard
+// speedometer: a luminous value arc grows with output, a vector and energy
+// node mark the current reading, and quiet field rings keep the center alive.
+// The DOM readout carries the exact watts, rate, load percentage, and state.
+// SVG remains decorative; the panel itself is an accessible ARIA meter.
 
 import { INVERTER_RATED_W } from './config.js';
 import { tweenNumber } from './motion.js';
@@ -40,46 +12,66 @@ import { svgEl, polar, arcPath } from './svg.js';
 
 const el = id => document.getElementById(id);
 
-// Dial geometry in viewBox units (200 x 112): pivot at the base-line
-// center, track radius sized so the pen-style ring fills the width.
-const VIEW_W = 200, VIEW_H = 112;
-const CX = 100, CY = 100, R = 82;
-const TRACK_W = 11;
-
-// Mood scale, low to high. The card tooltip lists these in order; the
-// words are the single source of truth for renderMood() below.
+const VIEW_SIZE = 240;
+const CX = 120;
+const CY = 120;
+const R = 94;
+const TRACK_W = 10;
+const START_RAD = Math.PI * 1.25;       // lower-left
+const END_RAD = -Math.PI * 0.25;        // lower-right, via the long upper arc
+const SWEEP_RAD = START_RAD - END_RAD;  // 270 degrees
+const START_DEG = -135;
+const END_DEG = 135;
 const MOOD_ORDER = 'resting → waking → trickling → cruising → humming → peaking';
+const DEMO_VALUES = [180, 720, 1450, 2350, 3250, 3820, 2800, 1750, 860, 320];
 
 let built = false;
-let needleEl = null;       // <g> rotated by CSS transform
-let fillEl = null;         // value arc <path> (stroke-dashoffset)
+let needleEl = null;
+let fillEl = null;
 let panelEl = null;
 let moodPanelEl = null;
 let moodWordEl = null;
 let moodSubEl = null;
-let lastWatts = null;      // last live value applied (number | null)
+let signalModeEl = null;
+let lastWatts = null;
 let lastNight = false;
-let debugWatts = null;     // explicit pin for screenshots; null = follow live
-let sunriseHint = '';      // "6:23 AM" when the sun module knows next sunrise
+let debugWatts = null;
+let sunriseHint = '';
+let demoTimer = null;
+let demoIndex = 0;
 
 // ---------- scale math ----------
 
-// Round the rated output up to a whole kW (3600 -> 4000). Floors at 1000 so
-// a misconfigured rating can't produce a degenerate dial.
 export function gaugeMax(ratedW = INVERTER_RATED_W){
   const kw = Math.max(1, Math.ceil(ratedW / 1000));
   return kw * 1000;
 }
 
-// Needle bearing for a value: -90deg (rest, pointing at the left base end)
-// to +90deg (full scale, right base end). Clamped to the dial.
-export function gaugeAngle(watts, max){
-  const v = Math.max(0, Math.min(Number(watts) || 0, max));
-  return -90 + 180 * (v / max);
+// The orbit uses a rounded ceiling, but the load readout is measured against
+// the inverter's actual configured rating. Keep up to two useful decimals so
+// 5600 W reads 5.6 kW, while 6000 W reads 6 kW.
+export function ratedKwLabel(ratedW = INVERTER_RATED_W){
+  const rated = Number(ratedW);
+  if(!Number.isFinite(rated) || rated <= 0) return '0';
+  return String(Number((rated / 1000).toFixed(2)));
 }
 
-// Mood for a live value as % of dial max. null/zero parks on resting;
-// night is resolved by the caller (sleeping), never here.
+export function inverterLoadPercent(watts, ratedW = INVERTER_RATED_W){
+  const value = Number(watts);
+  const rated = Number(ratedW);
+  if(!Number.isFinite(value) || !Number.isFinite(rated) || rated <= 0) return 0;
+  return Math.max(0, Math.round((value / rated) * 100));
+}
+
+export function gaugeAngle(watts, max){
+  const v = Math.max(0, Math.min(Number(watts) || 0, max));
+  return START_DEG + (END_DEG - START_DEG) * (v / max);
+}
+
+function gaugeRatio(watts, max){
+  return Math.max(0, Math.min(Number(watts) || 0, max)) / max;
+}
+
 function moodFor(watts, max){
   if(watts === null || watts <= 0) return { level: 0, word: 'Resting' };
   const ratio = watts / max;
@@ -94,24 +86,50 @@ function moodFor(watts, max){
 
 function buildDial(max){
   const svg = svgEl('svg', {
-    viewBox: `0 0 ${VIEW_W} ${VIEW_H}`,
+    viewBox: `0 0 ${VIEW_SIZE} ${VIEW_SIZE}`,
     class: 'gauge-svg',
     'aria-hidden': 'true',
   });
 
-  // Track: the pen's thick semicircular "groove".
-  const d = arcPath(CX, CY, R, Math.PI, 0);
+  const gradient = svgEl('linearGradient', {
+    id: 'gaugeEnergyGradient',
+    x1: '28', y1: '196', x2: '212', y2: '44',
+    gradientUnits: 'userSpaceOnUse',
+  }, [
+    svgEl('stop', { offset: '0%', class: 'gauge-gradient-start' }),
+    svgEl('stop', { offset: '58%', class: 'gauge-gradient-mid' }),
+    svgEl('stop', { offset: '100%', class: 'gauge-gradient-end' }),
+  ]);
+  svg.appendChild(svgEl('defs', {}, [gradient]));
+
+  const field = svgEl('g', { class: 'gauge-field' }, [
+    svgEl('circle', { cx: CX, cy: CY, r: 72, class: 'gauge-grid-ring gauge-grid-ring-outer' }),
+    svgEl('circle', { cx: CX, cy: CY, r: 50, class: 'gauge-grid-ring gauge-grid-ring-inner' }),
+    svgEl('line', { x1: CX, y1: 42, x2: CX, y2: 50, class: 'gauge-grid-tick' }),
+    svgEl('line', { x1: 42, y1: CY, x2: 50, y2: CY, class: 'gauge-grid-tick' }),
+    svgEl('line', { x1: 190, y1: CY, x2: 198, y2: CY, class: 'gauge-grid-tick' }),
+  ]);
+  svg.appendChild(field);
+
+  const orbit = svgEl('g', { class: 'gauge-field-orbit' }, [
+    svgEl('circle', { cx: CX, cy: 48, r: 2.1, class: 'gauge-field-node' }),
+  ]);
+  svg.appendChild(orbit);
+
+  const d = arcPath(CX, CY, R, START_RAD, END_RAD);
+  svg.appendChild(svgEl('path', { d, class: 'gauge-aura' }));
   svg.appendChild(svgEl('path', { d, class: 'gauge-track' }));
 
-  // Ticks every 500 W (majors at whole kW), just inside the track.
-  const steps = max / 500;         // 500 W steps across the 180deg sweep
+  // Quarter-kilowatt marks give the orbit instrument detail without adding
+  // textual clutter. Whole-kilowatt ticks carry more visual weight.
+  const steps = max / 250;
   const ticks = svgEl('g', { class: 'gauge-ticks' });
   for(let k = 0; k <= steps; k++){
-    const a = Math.PI - (Math.PI * k) / steps;
-    const major = k % 2 === 0;
-    const r1 = R - TRACK_W / 2 - 2.5;
-    const [x1, y1] = polar(CX, CY, r1, a);
-    const [x2, y2] = polar(CX, CY, r1 - (major ? 7 : 4), a);
+    const ratio = k / steps;
+    const a = START_RAD - SWEEP_RAD * ratio;
+    const major = k % 4 === 0;
+    const [x1, y1] = polar(CX, CY, R - TRACK_W / 2 - 3, a);
+    const [x2, y2] = polar(CX, CY, R - (major ? 20 : 14), a);
     ticks.appendChild(svgEl('line', {
       x1: x1.toFixed(2), y1: y1.toFixed(2),
       x2: x2.toFixed(2), y2: y2.toFixed(2),
@@ -120,28 +138,48 @@ function buildDial(max){
   }
   svg.appendChild(ticks);
 
-  // Value arc: the pen's colored sweep, grown via stroke-dashoffset.
   fillEl = svgEl('path', {
-    d, class: 'gauge-fill',
+    d,
+    class: 'gauge-fill',
     pathLength: 100,
     'stroke-dasharray': '100',
     'stroke-dashoffset': '100',
   });
   svg.appendChild(fillEl);
 
-  // Needle: drawn pointing at 12 o'clock; rotation does the rest.
+  const labels = svgEl('g', { class: 'gauge-scale-labels' });
+  for(const ratio of [0, 0.5, 1]){
+    const a = START_RAD - SWEEP_RAD * ratio;
+    const [x, y] = polar(CX, CY, R - 29, a);
+    const value = max * ratio;
+    const label = svgEl('text', {
+      x: x.toFixed(2),
+      y: y.toFixed(2),
+      dy: '0.34em',
+      class: 'gauge-scale-label',
+      'text-anchor': 'middle',
+    });
+    label.textContent = value === 0 ? '0' : `${value / 1000}k`;
+    labels.appendChild(label);
+  }
+  svg.appendChild(labels);
+
+  svg.appendChild(svgEl('circle', { cx: CX, cy: CY, r: 32, class: 'gauge-core-ring' }));
+
+  // The vector is deliberately lighter than a mechanical needle. Its energy
+  // node sits on the same leading edge as the filled arc.
   needleEl = svgEl('g', { class: 'gauge-needle' }, [
-    svgEl('polygon', {
-      points: `${CX - 2.2},${CY - 5} ${CX},${CY - R + TRACK_W / 2 + 3.5} ${CX + 2.2},${CY - 5}`,
-      class: 'gauge-needle-shape',
+    svgEl('line', {
+      x1: CX, y1: CY - 42, x2: CX, y2: CY - R + 8,
+      class: 'gauge-vector',
     }),
+    svgEl('circle', { cx: CX, cy: CY - R, r: 9, class: 'gauge-node-halo' }),
+    svgEl('circle', { cx: CX, cy: CY - R, r: 3.6, class: 'gauge-node' }),
   ]);
   svg.appendChild(needleEl);
 
-  // Hub + the pen's clean hairline base under the dial.
-  svg.appendChild(svgEl('circle', { cx: CX, cy: CY, r: 5, class: 'gauge-hub' }));
   svg.appendChild(svgEl('line', {
-    x1: 6, y1: CY + TRACK_W / 2 + 1, x2: VIEW_W - 6, y2: CY + TRACK_W / 2 + 1,
+    x1: 102, y1: 219, x2: 138, y2: 219,
     class: 'gauge-base',
   }));
 
@@ -151,73 +189,88 @@ function buildDial(max){
 // ---------- indicator + readout ----------
 
 function setIndicator(watts, max){
+  const ratio = gaugeRatio(watts, max);
   const deg = gaugeAngle(watts, max);
   if(needleEl) needleEl.style.transform = `rotate(${deg.toFixed(2)}deg)`;
-  // pathLength 100: offset 100 = empty (rest), 0 = full sweep.
-  if(fillEl) fillEl.style.strokeDashoffset = (100 - (deg + 90) / 1.8).toFixed(2);
+  if(fillEl) fillEl.style.strokeDashoffset = (100 - ratio * 100).toFixed(2);
+  if(panelEl?.style?.setProperty){
+    panelEl.style.setProperty('--gauge-ratio', ratio.toFixed(4));
+    panelEl.style.setProperty('--gauge-bloom-scale', (0.84 + ratio * 0.22).toFixed(4));
+  }
 }
 
 function fmtRate(watts){
   if(watts === null || watts <= 0) return '';
-  // 1000 W ≈ 1 kWh/h, one decimal — an indication, not an integral.
-  return '≈ ' + (watts / 1000).toFixed(1) + ' kWh/h';
+  return `≈ ${(watts / 1000).toFixed(1)} kWh/h`;
+}
+
+function setSignalMode(text){
+  if(signalModeEl) signalModeEl.textContent = text;
 }
 
 function renderReadout(watts){
   const numEl = el('gaugeValue');
-  // undefined (not null): Number(null) is 0, and motion.js would happily
-  // tween a missing reading to a fabricated "0". undefined is its
-  // missing-value sentinel and renders '–'.
   if(numEl) tweenNumber(numEl, watts === null ? undefined : watts, 0);
+
+  if(panelEl){
+    const empty = watts === null;
+    panelEl.classList.toggle('is-empty', empty);
+    if(empty){
+      panelEl.removeAttribute?.('aria-valuenow');
+      panelEl.setAttribute?.('aria-valuetext', lastNight ? 'Inverter sleeping' : 'No live reading');
+    }else{
+      panelEl.setAttribute?.('aria-valuenow', String(Math.max(0, Math.round(watts))));
+      panelEl.setAttribute?.('aria-valuetext', `${Math.max(0, Math.round(watts))} watts`);
+    }
+  }
+
   const rateEl = el('gaugeRate');
   if(rateEl){
-    // Night names the wait instead of going blank; the line's height is
-    // always reserved (no-break space) so the card never reflows.
-    if(lastNight && debugWatts === null){
+    if(lastNight && debugWatts === null && demoTimer === null){
       rateEl.textContent = sunriseHint ? `until ${sunriseHint}` : 'until sunrise';
       rateEl.classList.toggle('active', false);
-    } else {
-      const text = (watts !== null) ? fmtRate(watts) : '';
+    }else{
+      const text = watts !== null ? fmtRate(watts) : '';
       rateEl.textContent = text || '\u00a0';
       rateEl.classList.toggle('active', Boolean(text));
     }
   }
 }
 
+function applyMoodState(target, level, word){
+  if(!target) return;
+  target.setAttribute?.('data-level', String(level));
+  target.setAttribute?.('data-mood', word.toLowerCase());
+}
+
 function renderMood(watts){
   const max = gaugeMax();
-  let level, word;
+  let level;
+  let word;
   let sub = '';
-  // A debug pin wins over night so screenshots can force any mood; night
-  // otherwise parks the card on sleeping.
-  if(lastNight && debugWatts === null){
+
+  if(lastNight && debugWatts === null && demoTimer === null){
     level = 0;
     word = 'Sleeping';
     sub = sunriseHint ? `asleep · resumes ${sunriseHint}` : 'inverter asleep';
-  } else {
+  }else{
     ({ level, word } = moodFor(watts, max));
     if(watts !== null && watts > 0){
-      sub = `${Math.round((watts / max) * 100)}% of ${max / 1000} kW`;
+      const pct = inverterLoadPercent(watts);
+      sub = `${pct}% of ${ratedKwLabel()} kW rated`;
     }
   }
-  if(moodPanelEl){
-    moodPanelEl.setAttribute('data-level', String(level));
-    // data-mood selects the CSS sky state; data-level keeps the numeric
-    // 0–5 scale. Both move together — the scene cross-fades via transitions.
-    moodPanelEl.setAttribute('data-mood', word.toLowerCase());
-  }
-  if(moodWordEl){
-    // Re-trigger the fade-rise cue only when the word itself flips, so
-    // %-ticks don't replay it. Guarded: the test harness stubs the word
-    // as a bare { textContent } with no classList.
-    if(moodWordEl.textContent !== word){
-      moodWordEl.textContent = word;
-      const cl = moodWordEl.classList;
-      if(cl && typeof moodWordEl.offsetWidth === 'number'){
-        cl.remove('swap');
-        void moodWordEl.offsetWidth;
-        cl.add('swap');
-      }
+
+  applyMoodState(panelEl, level, word);
+  applyMoodState(moodPanelEl, level, word);
+
+  if(moodWordEl && moodWordEl.textContent !== word){
+    moodWordEl.textContent = word;
+    const cl = moodWordEl.classList;
+    if(cl && typeof moodWordEl.offsetWidth === 'number'){
+      cl.remove('swap');
+      void moodWordEl.offsetWidth;
+      cl.add('swap');
     }
   }
   if(moodSubEl){
@@ -226,8 +279,6 @@ function renderMood(watts){
   }
 }
 
-// One fully-resolved value onto needle + readout + mood. Callers resolve
-// night/debug first; this just paints.
 function applyWatts(n){
   setIndicator(n === null ? 0 : n, gaugeMax());
   renderReadout(n);
@@ -245,30 +296,29 @@ export function initGauge(){
   if(built) return;
   const dial = el('gaugeDial');
   if(!dial) return;
+
   panelEl = el('gaugePanel');
   moodPanelEl = el('gaugeMoodPanel');
   moodWordEl = el('gaugeMoodWord');
   moodSubEl = el('gaugeMoodSub');
+  signalModeEl = el('gaugeSignalMode');
   built = true;
 
   const max = gaugeMax();
   dial.replaceChildren(buildDial(max));
-  // The scale lives in the gauge card's tooltip (and the dial's ticks);
-  // the mood card's tooltip lists its levels — the readouts stay minimal.
-  if(panelEl) panelEl.title = `Inverter output · scale 0–${max / 1000} kW`;
-  if(moodPanelEl) moodPanelEl.title = `Inverter mood · ${MOOD_ORDER}`;
+  if(panelEl){
+    panelEl.title = `Inverter output · solar flux scale 0–${max / 1000} kW`;
+    panelEl.setAttribute?.('aria-valuemax', String(max));
+  }
+  if(moodPanelEl) moodPanelEl.title = `Output state · ${MOOD_ORDER}`;
+  setSignalMode('Live AC');
   setIndicator(0, max);
   renderReadout(null);
   renderMood(null);
 }
 
-// Feed one live reading. `watts` may be null/undefined (missing data): the
-// needle eases to rest and the readout shows '–'. Readings are ignored as
-// live values while night mode is active (a stale final reading shouldn't
-// present as current output), and while a debug pin holds the dial.
 export function updateGauge(watts){
-  if(!built) return;
-  if(debugWatts !== null) return;
+  if(!built || demoTimer !== null || debugWatts !== null) return;
   if(lastNight) watts = null;
   const n = (watts === null || watts === undefined || Number.isNaN(Number(watts)))
     ? null
@@ -277,37 +327,30 @@ export function updateGauge(watts){
   applyWatts(n);
 }
 
-// Night mode / restore. Night mode eases the needle to rest, names the
-// wait, parks the mood on sleeping, and dims both cards exactly like the
-// stat cards dim. A debug pin keeps its display through the dim.
 export function dimGauge(night){
-  if(!built) return;
+  if(!built || demoTimer !== null) return;
   lastNight = Boolean(night);
   setPanelDim(lastNight);
+  setSignalMode(lastNight ? 'Night idle' : 'Live AC');
   if(lastNight){
     lastWatts = null;
     applyWatts(debugWatts !== null ? debugWatts : null);
-  } else if(debugWatts !== null){
+  }else if(debugWatts !== null){
     applyWatts(debugWatts);
-  } else if(lastWatts !== null){
+  }else if(lastWatts !== null){
     applyWatts(lastWatts);
-  } else {
+  }else{
     applyWatts(null);
   }
 }
 
-// Next-sunrise hint for the overnight copy ("until 6:23 AM" instead of a
-// bare "until sunrise"). Fed by the sun module's 1s ticker; empty clears it.
 export function setSunriseHint(clockStr){
   const next = clockStr || '';
   if(next === sunriseHint) return;
   sunriseHint = next;
-  if(lastNight) applyWatts(debugWatts !== null ? debugWatts : null);
+  if(lastNight && demoTimer === null) applyWatts(debugWatts !== null ? debugWatts : null);
 }
 
-// Screenshot/debug override: pin the dial + mood to an explicit wattage;
-// live readings are ignored until released with null. Release clears to
-// the honest empty state (never restores a stale live value).
 export function setDebugWatts(watts){
   if(!built) return;
   if(watts === null || watts === undefined || !Number.isFinite(Number(watts))){
@@ -318,4 +361,28 @@ export function setDebugWatts(watts){
   }
   debugWatts = Number(watts);
   applyWatts(debugWatts);
+}
+
+// URL-driven presentation mode for reviewing the instrument when the real
+// inverter is asleep. It changes only this browser tab; no API or stored data
+// is touched. The sequence deliberately visits every output state.
+export function startGaugeDemo(){
+  if(!built || demoTimer !== null) return false;
+
+  lastNight = false;
+  debugWatts = DEMO_VALUES[0];
+  demoIndex = 0;
+  setPanelDim(false);
+  panelEl?.classList.add('is-demo');
+  panelEl?.setAttribute?.('aria-label', 'Demo inverter output');
+  setSignalMode('Demo loop');
+
+  const advance = () => {
+    debugWatts = DEMO_VALUES[demoIndex % DEMO_VALUES.length];
+    demoIndex += 1;
+    applyWatts(debugWatts);
+  };
+  advance();
+  demoTimer = setInterval(advance, 1500);
+  return true;
 }
