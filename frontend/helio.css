@@ -1829,6 +1829,8 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 }
 
 .motion-press { position: relative; overflow: hidden; isolation: isolate; }
+/* Absolutely positioned buttons must stay put when the press ripple class is added. */
+.weather-close.motion-press { position: absolute; }
 .motion-ripple {
   position: absolute;
   left: var(--ripple-x);
