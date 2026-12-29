@@ -13,6 +13,7 @@ all stored on your own machine and served from your home network.
 ![Chart.js](https://img.shields.io/badge/Chart.js-vendored-FF6384?logo=chartdotjs&logoColor=white)
 ![No build step](https://img.shields.io/badge/frontend-no%20build%20step-F7DF1E?logo=javascript&logoColor=black)
 
+[Screenshots](#-screenshots) ·
 [Features](#-features) ·
 [Quick start](#-quick-start) ·
 [Configuration](#%EF%B8%8F-configuration) ·
@@ -20,6 +21,27 @@ all stored on your own machine and served from your home network.
 [API](#-rest-api)
 
 </div>
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <th width="50%">☀️ Daytime · live readings</th>
+    <th width="50%">🌙 Nighttime · inverter asleep</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/day-desktop.png" alt="Desktop Live view during the day, showing live output and today's production"></td>
+    <td><img src="docs/screenshots/night-desktop.png" alt="Desktop Live view at night, with the inverter asleep and a countdown to sunrise"></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/day-mobile.png" width="300" alt="Mobile Live view during the day"></td>
+    <td align="center"><img src="docs/screenshots/night-mobile.png" width="300" alt="Mobile Live view at night"></td>
+  </tr>
+</table>
+
+<sub>Desktop (1280×800) on top, mobile (393×873) below. Screenshots use simulated inverter data.</sub>
 
 ---
 
@@ -34,13 +56,13 @@ all stored on your own machine and served from your home network.
 - **Inverter status** (Online / Unreachable / Night) with **power-cut detection** and an error history log.
 - **Weather chip** with current conditions, a short forecast and an estimate of tomorrow's yield.
 
-### 📈 Trends
+### 📈 Archive
 
 - **Generation summary** for Today, Yesterday, Week, Month, Year and Lifetime, with week-over-week and month-over-month change.
 - **Daily Energy Log**, a GitHub-style **year heatmap**, a **cumulative energy** line and **monthly totals** with year-over-year comparison.
 - **Weather Impact** panel that shows how much clouds cost your install, based on archived daily weather.
 
-### 💡 Insights
+### 💡 Studio
 
 - **Average daily yield** with best and worst day over any date range.
 - **Conversion loss** (DC solar input vs AC output) and peak production.
@@ -49,7 +71,7 @@ all stored on your own machine and served from your home network.
 
 ### 🧩 Everywhere
 
-- Works on phones (bottom tab bar, pull-to-refresh) and desktops (two-column layout).
+- Works on phones (bottom tab bar, pull-to-refresh) and desktops (sidebar navigation).
 - Light and dark themes. Views have deep links (`#/live`, `#/trends`, `#/insights`).
 - **CSV export** of raw readings for any range.
 
