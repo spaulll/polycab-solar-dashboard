@@ -30,6 +30,7 @@ try:
 except ImportError:  # pragma: no cover - Python < 3.9
     ZoneInfo = None
 
+import billing
 import config
 
 _write_queue: "queue.Queue[dict]" = queue.Queue()
@@ -130,6 +131,59 @@ CREATE TABLE IF NOT EXISTS error_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_error_log_id ON error_log (id);
+
+-- Bills & payback (user-entered, see bills.py / billing.py). Rare writes on
+-- a direct connection, never through the readings write queue.
+-- What the solar system cost: install, subsidy (negative), fees, repairs.
+CREATE TABLE IF NOT EXISTS solar_costs (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    date   TEXT,                       -- YYYY-MM-DD local; NULL -> default-date rule
+    label  TEXT NOT NULL,
+    amount REAL NOT NULL,              -- rupees; negative for subsidy/refunds
+    kind   TEXT NOT NULL,              -- install | subsidy | fee | repair | other
+    note   TEXT
+);
+
+-- One row per DISCOM bill. Dates are local YYYY-MM-DD; units are kWh.
+CREATE TABLE IF NOT EXISTS bills (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_no         TEXT UNIQUE,
+    period_start       TEXT NOT NULL,  -- previous meter reading date
+    period_end         TEXT NOT NULL,  -- present meter reading date
+    bill_date          TEXT,
+    months_covered     REAL NOT NULL,  -- 3 quarterly, 1 monthly, decimal for transition bills
+    tariff_class       TEXT NOT NULL,
+    connected_load_kva REAL NOT NULL,
+    import_kwh         REAL NOT NULL,
+    export_kwh         REAL NOT NULL,  -- E meter export (without carried-in units)
+    carried_in_kwh     REAL NOT NULL DEFAULT 0,
+    generation_kwh     REAL NOT NULL,  -- DISCOM generation meter
+    billable_kwh       REAL NOT NULL,
+    carry_forward_kwh  REAL NOT NULL DEFAULT 0,
+    lapsed_kwh         REAL NOT NULL DEFAULT 0,  -- banked units lost at the 1 April reset
+    gross_amount       REAL,
+    amount_paid        REAL,
+    paid_date          TEXT,
+    tariff_snapshot    TEXT,           -- JSON of the tariff schedule used
+    pdf_file           TEXT,
+    pdf_sha256         TEXT UNIQUE,
+    notes              TEXT,
+    created_at         TEXT NOT NULL,  -- ISO 8601 UTC
+    updated_at         TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_bills_period_end ON bills (period_end);
+
+-- Breakup of charges per bill.
+CREATE TABLE IF NOT EXISTS bill_items (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    bill_id INTEGER NOT NULL REFERENCES bills (id),
+    label   TEXT NOT NULL,
+    amount  REAL NOT NULL,
+    kind    TEXT NOT NULL              -- energy | solar_cost | other
+);
+
+CREATE INDEX IF NOT EXISTS idx_bill_items_bill ON bill_items (bill_id);
 """
 
 # Ranges served straight from the full-resolution table.
@@ -1909,6 +1963,197 @@ def get_generation_monthly(months_limit: int = 24) -> dict:
         "first_month": all_months[0] if all_months else None,
         "yoy_available": yoy_available,
     }
+
+
+# ---------------------------------------------------------------------------
+# Bills & payback storage
+# ---------------------------------------------------------------------------
+# Rules (validation, overlap/duplicate checks, tariff snapshot, carried-in
+# defaults) live in bills.py; this section is SQL + transactions only.
+# Writes are rare, user-initiated and small, so they use a direct
+# connection with BEGIN IMMEDIATE: the caller's `prepare` callback runs
+# inside the write lock against the current rows, so two concurrent saves
+# (a double-clicked form) can't both pass the same check.
+BILL_COLUMNS = (
+    "invoice_no", "period_start", "period_end", "bill_date", "months_covered",
+    "tariff_class", "connected_load_kva", "import_kwh", "export_kwh",
+    "carried_in_kwh", "generation_kwh", "billable_kwh", "carry_forward_kwh",
+    "gross_amount", "amount_paid", "paid_date", "tariff_snapshot",
+    "pdf_file", "pdf_sha256", "notes",
+)
+COST_COLUMNS = ("date", "label", "amount", "kind", "note")
+
+
+def _bill_rows(conn: sqlite3.Connection, bill_id: Optional[int] = None) -> list[dict]:
+    """Bills (oldest period first) with their items under 'items'."""
+    if bill_id is None:
+        bills = conn.execute(
+            "SELECT * FROM bills ORDER BY period_end ASC, id ASC"
+        ).fetchall()
+        items = conn.execute(
+            "SELECT id, bill_id, label, amount, kind FROM bill_items ORDER BY id ASC"
+        ).fetchall()
+    else:
+        bills = conn.execute("SELECT * FROM bills WHERE id = ?", (bill_id,)).fetchall()
+        items = conn.execute(
+            "SELECT id, bill_id, label, amount, kind FROM bill_items "
+            "WHERE bill_id = ? ORDER BY id ASC",
+            (bill_id,),
+        ).fetchall()
+    by_bill: dict = {}
+    for r in items:
+        by_bill.setdefault(r["bill_id"], []).append(
+            {"id": r["id"], "label": r["label"], "amount": r["amount"], "kind": r["kind"]}
+        )
+    out = []
+    for r in bills:
+        b = dict(r)
+        b["items"] = by_bill.get(b["id"], [])
+        out.append(b)
+    return out
+
+
+def _refresh_lapsed(conn: sqlite3.Connection) -> None:
+    """Recompute lapsed_kwh for every bill (cheap: a handful of rows)."""
+    rows = _bill_rows(conn)
+    for b, (lapsed, _note) in zip(rows, billing.lapse_pass(rows)):
+        if abs(float(b["lapsed_kwh"] or 0) - lapsed) > 1e-9:
+            conn.execute("UPDATE bills SET lapsed_kwh = ? WHERE id = ?", (lapsed, b["id"]))
+
+
+def _write_txn(work):
+    """Run work(conn) inside BEGIN IMMEDIATE; commit on success, roll back on error."""
+    conn = _connect()
+    conn.isolation_level = None
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            result = work(conn)
+            conn.execute("COMMIT")
+            return result
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+
+
+def get_bills() -> list[dict]:
+    conn = _connect()
+    try:
+        return _bill_rows(conn)
+    finally:
+        conn.close()
+
+
+def get_bill(bill_id: int) -> Optional[dict]:
+    conn = _connect()
+    try:
+        rows = _bill_rows(conn, bill_id)
+        return rows[0] if rows else None
+    finally:
+        conn.close()
+
+
+def save_bill(bill_id: Optional[int], prepare) -> Optional[int]:
+    """
+    Insert (bill_id None) or replace one bill and its items.
+
+    prepare(existing_bills) -> (row, items) runs inside the write lock with
+    every current bill (items included) and may raise to abort. `row` holds
+    BILL_COLUMNS; `items` is [{label, amount, kind}] and replaces the old
+    items wholesale. Returns the bill id, or None when bill_id doesn't exist.
+    """
+    def work(conn):
+        existing = _bill_rows(conn)
+        if bill_id is not None and not any(b["id"] == bill_id for b in existing):
+            return None
+        row, items = prepare(existing)
+        now = datetime.now(timezone.utc).isoformat()
+        values = [row.get(c) for c in BILL_COLUMNS]
+        if bill_id is None:
+            cols = ", ".join(BILL_COLUMNS + ("created_at", "updated_at"))
+            marks = ", ".join("?" for _ in range(len(BILL_COLUMNS) + 2))
+            cur = conn.execute(
+                f"INSERT INTO bills ({cols}) VALUES ({marks})", values + [now, now]
+            )
+            new_id = cur.lastrowid
+        else:
+            sets = ", ".join(f"{c} = ?" for c in BILL_COLUMNS)
+            conn.execute(
+                f"UPDATE bills SET {sets}, updated_at = ? WHERE id = ?",
+                values + [now, bill_id],
+            )
+            conn.execute("DELETE FROM bill_items WHERE bill_id = ?", (bill_id,))
+            new_id = bill_id
+        conn.executemany(
+            "INSERT INTO bill_items (bill_id, label, amount, kind) VALUES (?, ?, ?, ?)",
+            [(new_id, i["label"], i["amount"], i["kind"]) for i in items],
+        )
+        _refresh_lapsed(conn)
+        return new_id
+
+    return _write_txn(work)
+
+
+def delete_bill(bill_id: int) -> Optional[dict]:
+    """Delete one bill and its items; returns the deleted row or None."""
+    def work(conn):
+        rows = _bill_rows(conn, bill_id)
+        if not rows:
+            return None
+        conn.execute("DELETE FROM bill_items WHERE bill_id = ?", (bill_id,))
+        conn.execute("DELETE FROM bills WHERE id = ?", (bill_id,))
+        _refresh_lapsed(conn)
+        return rows[0]
+
+    return _write_txn(work)
+
+
+def get_costs() -> list[dict]:
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM solar_costs ORDER BY COALESCE(date, '') ASC, id ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_cost(cost_id: int) -> Optional[dict]:
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT * FROM solar_costs WHERE id = ?", (cost_id,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def save_cost(cost_id: Optional[int], row: dict) -> Optional[int]:
+    """Insert (cost_id None) or replace one cost entry; None when cost_id doesn't exist."""
+    def work(conn):
+        values = [row.get(c) for c in COST_COLUMNS]
+        if cost_id is None:
+            cur = conn.execute(
+                f"INSERT INTO solar_costs ({', '.join(COST_COLUMNS)}) VALUES (?, ?, ?, ?, ?)",
+                values,
+            )
+            return cur.lastrowid
+        cur = conn.execute(
+            f"UPDATE solar_costs SET {', '.join(f'{c} = ?' for c in COST_COLUMNS)} WHERE id = ?",
+            values + [cost_id],
+        )
+        return cost_id if cur.rowcount else None
+
+    return _write_txn(work)
+
+
+def delete_cost(cost_id: int) -> bool:
+    def work(conn):
+        return conn.execute("DELETE FROM solar_costs WHERE id = ?", (cost_id,)).rowcount > 0
+
+    return _write_txn(work)
 
 
 # ---------------------------------------------------------------------------
