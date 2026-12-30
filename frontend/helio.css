@@ -2429,6 +2429,28 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 .cost-totals .meta-row.net dd { color: var(--text); font-weight: 600; }
 .cost-totals .meta-row.net dd { font-size: 14px; }
 
+/* Savings & Impact additions */
+.impact-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.impact-mode {
+  padding: 3px 8px;
+  border: 1px solid rgba(23, 32, 12, .28);
+  border-radius: 99px;
+  color: var(--hero-ink);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.impact-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(23, 32, 12, .35);
+  text-underline-offset: 3px;
+}
+.impact-link:hover { text-decoration-color: currentColor; }
+
 /* Add / edit sheet: fixed head and actions, the fields scroll between. The
    card's side padding moves onto those three parts so the scroll area (and
    its scrollbar) can run edge to edge without overflowing the card. */
