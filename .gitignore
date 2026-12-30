@@ -7,4 +7,6 @@ solar_data.db-*
 __pycache__/
 *.pyc
 REDESIGN_PLAN.md
+BILLS_PLAN.md
 dev/
+data/
