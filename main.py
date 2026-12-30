@@ -15,18 +15,24 @@ This starts:
 - A WebSocket endpoint at /ws for live updates.
 
 Local-network-only tool: no auth, no HTTPS, CORS wide open by design.
+Bill/cost writes are the exception: they need the WRITE_TOKEN header.
 """
 import asyncio
 import datetime
 import json
+import secrets
+import sqlite3
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Query
+from fastapi import (
+    Body, Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+import bills
 import config
 import database
 import inverter
@@ -733,6 +739,94 @@ async def api_forecast_tomorrow():
     honestly. Cached server-side for 1 hour.
     """
     return await asyncio.to_thread(weather.get_tomorrow_estimate)
+
+
+# ---------------------------------------------------------------------------
+# Bills & payback (see bills.py). Reads follow the to_thread pattern above;
+# writes are plain `def` so FastAPI runs them in its threadpool and file /
+# DB work never blocks the event loop or the live WebSocket.
+# ---------------------------------------------------------------------------
+def require_write_token(
+    x_dashboard_token: Optional[str] = Header(None, alias="X-Dashboard-Token"),
+):
+    if not config.WRITE_TOKEN:
+        raise HTTPException(status_code=403, detail="Writes are disabled: set WRITE_TOKEN in .env")
+    if not x_dashboard_token or not secrets.compare_digest(
+        x_dashboard_token.encode("utf-8"), config.WRITE_TOKEN.encode("utf-8")
+    ):
+        raise HTTPException(status_code=401, detail="Missing or wrong write token")
+
+
+def _bills_call(fn, *args):
+    try:
+        return fn(*args)
+    except bills.BillsError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+    except sqlite3.OperationalError as e:
+        if "locked" in str(e).lower() or "busy" in str(e).lower():
+            raise HTTPException(status_code=503, detail="Database is busy, try again in a moment")
+        raise
+
+
+_WRITE = [Depends(require_write_token)]
+
+
+@app.get("/api/payback")
+async def api_payback():
+    """Payback summary, per-bill savings, banked units and the Jan-Mar expiry reminder."""
+    return await asyncio.to_thread(_bills_call, bills.payback)
+
+
+@app.get("/api/bills")
+async def api_bills():
+    """Every bill with computed savings and checks (newest first) plus FY groups."""
+    return await asyncio.to_thread(_bills_call, bills.list_bills)
+
+
+@app.get("/api/bills/{bill_id}")
+async def api_bill(bill_id: int):
+    return await asyncio.to_thread(_bills_call, bills.get_bill, bill_id)
+
+
+@app.post("/api/bills", status_code=201, dependencies=_WRITE)
+def api_create_bill(payload: Any = Body(None)):
+    return _bills_call(bills.create_bill, payload)
+
+
+@app.put("/api/bills/{bill_id}", dependencies=_WRITE)
+def api_update_bill(bill_id: int, payload: Any = Body(None)):
+    return _bills_call(bills.update_bill, bill_id, payload)
+
+
+@app.delete("/api/bills/{bill_id}", dependencies=_WRITE)
+def api_delete_bill(bill_id: int):
+    return _bills_call(bills.delete_bill, bill_id)
+
+
+@app.get("/api/costs")
+async def api_costs():
+    """Manual cost entries (with the default-date rule applied) plus one-off solar charges on bills."""
+    return await asyncio.to_thread(_bills_call, bills.list_costs)
+
+
+@app.get("/api/costs/{cost_id}")
+async def api_cost(cost_id: int):
+    return await asyncio.to_thread(_bills_call, bills.get_cost, cost_id)
+
+
+@app.post("/api/costs", status_code=201, dependencies=_WRITE)
+def api_create_cost(payload: Any = Body(None)):
+    return _bills_call(bills.create_cost, payload)
+
+
+@app.put("/api/costs/{cost_id}", dependencies=_WRITE)
+def api_update_cost(cost_id: int, payload: Any = Body(None)):
+    return _bills_call(bills.update_cost, cost_id, payload)
+
+
+@app.delete("/api/costs/{cost_id}", dependencies=_WRITE)
+def api_delete_cost(cost_id: int):
+    return _bills_call(bills.delete_cost, cost_id)
 
 
 # ---------------------------------------------------------------------------

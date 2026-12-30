@@ -217,6 +217,14 @@ PLANT_CAPACITY_KWP: float = _env_float("PLANT_CAPACITY_KWP", 0.0)
 TARIFF_TYPE: str = os.environ.get("TARIFF_TYPE", "telescopic").strip().lower() or "telescopic"
 TARIFF_SLABS = _env_slabs("TARIFF_SLABS")
 
+# --- Bills & payback ---
+# Shared secret for every bill/cost write (create, edit, delete, upload).
+# The dashboard sends it in the X-Dashboard-Token header and keeps it in
+# the browser's localStorage after the first prompt. Empty/unset disables
+# writes entirely; reads stay open like the rest of the API. Generate one
+# with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+WRITE_TOKEN: str = os.environ.get("WRITE_TOKEN", "").strip()
+
 # --- Server ---
 HOST: str = os.environ.get("HOST", "0.0.0.0")
 PORT: int = _env_int("PORT", 8000)
