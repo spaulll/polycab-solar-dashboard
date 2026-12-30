@@ -473,6 +473,15 @@
   </div>
 </div>
 
+<div class="weather-overlay bills-overlay pdf-overlay" id="pdfOverlay" hidden>
+  <div class="weather-card pdf-card" role="dialog" aria-modal="true" aria-labelledby="pdfTitle">
+    <div class="weather-drag" id="pdfDrag" aria-hidden="true"><span class="weather-drag-bar"></span></div>
+    <button class="weather-close" id="pdfClose" type="button" aria-label="Close">×</button>
+    <div class="pdf-head"><div class="pdf-head-copy"><span class="weather-eyebrow">Bill PDF</span><h3 class="form-title" id="pdfTitle">–</h3></div><div class="pdf-actions"><a class="btn" id="pdfOpen" href="#" target="_blank" rel="noopener">Open in new tab</a><a class="btn primary" id="pdfDownload" href="#" download>Download</a></div></div>
+    <div class="pdf-body" id="pdfBody"></div>
+  </div>
+</div>
+
 <script type="module" src="/js/main.js"></script>
 </body>
 </html>

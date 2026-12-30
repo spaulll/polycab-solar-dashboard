@@ -250,6 +250,39 @@ el('tokenForm').addEventListener('submit', e => {
 el('tokenCancel').addEventListener('click', () => tokenDialog.close());
 el('tokenClose').addEventListener('click', () => tokenDialog.close());
 
+// ---------- PDF viewer ----------
+// The browser's own PDF viewer in an iframe inside the shared sheet, with
+// Download and Open-in-new-tab. Browsers that can't show PDFs inline
+// (navigator.pdfViewerEnabled === false, e.g. Chrome on Android) get the
+// two buttons only. The iframe is dropped on close so the PDF is unloaded.
+const pdfDialog = makeDialog('pdfOverlay', 'pdfDrag', {
+  onClose: () => setTimeout(() => { if(el('pdfOverlay').hidden) el('pdfBody').replaceChildren(); }, 400),
+});
+el('pdfClose').addEventListener('click', () => pdfDialog.close());
+
+function openPdf(id){
+  const bill = data?.bills?.bills.find(b => b.id === id);
+  if(!bill || !bill.has_pdf) return;
+  const url = `/api/bills/${id}/pdf`;
+  const period = fmtPeriod(bill.period_start, bill.period_end);
+  el('pdfTitle').textContent = period;
+  el('pdfOpen').href = url;
+  el('pdfDownload').href = url;
+  el('pdfDownload').setAttribute('download', `wbsedcl_${bill.period_start}_to_${bill.period_end}.pdf`);
+  const body = el('pdfBody');
+  if(navigator.pdfViewerEnabled === false){
+    body.innerHTML = '<div class="pdf-fallback"><p class="parse-title">This browser can’t show PDFs inside the page</p>'
+      + '<p>Open it in a new tab or download it.</p></div>';
+  }else{
+    const frame = document.createElement('iframe');
+    frame.className = 'pdf-frame';
+    frame.title = `Bill PDF, ${period}`;
+    frame.src = `${url}#view=FitH`;
+    body.replaceChildren(frame);
+  }
+  pdfDialog.open(null);
+}
+
 // ---------- Form dialog (bills and costs share one sheet) ----------
 let form = null;        // { type: 'bill' | 'cost', id, record }
 let formDirty = false;
@@ -428,7 +461,7 @@ function renderPdfPanel(){
   }
   const rec = form.record;
   host.innerHTML = rec?.has_pdf
-    ? `<p class="pdf-attached"><span>PDF attached · <a class="form-link" href="/api/bills/${rec.id}/pdf" target="_blank" rel="noopener">View</a></span>${attachButton('Replace PDF')}</p>`
+    ? `<p class="pdf-attached"><span>PDF attached · <a class="form-link" href="/api/bills/${rec.id}/pdf" target="_blank" rel="noopener" data-action="view-pdf" data-id="${rec.id}">View</a></span>${attachButton('Replace PDF')}</p>`
     : `<p class="pdf-attached"><span>No PDF attached</span>${attachButton('Attach PDF')}</p>`;
 }
 
@@ -824,6 +857,13 @@ function onAction(e){
       break;
     }
     case 'show-bill': showBill(id); break;
+    case 'view-pdf': {
+      // Ctrl/Cmd/Shift-click keeps the browser's own "open in new tab".
+      if(e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      openPdf(id);
+      break;
+    }
     case 'manual-entry': showBillFields(); break;
     case 'remove-pdf': {
       form.pdfFile = null;
@@ -977,7 +1017,7 @@ function billRow(b){
     ? `<span class="bill-sub warn">${units(b.lapsed_kwh)} lapsed</span>` : '<span class="bill-sub">none lapsed</span>';
   const oneOff = Number(b.solar_cost_inr) ? `<span class="bill-sub">+ ${money(b.solar_cost_inr)} one-off</span>` : '';
   const pdf = b.has_pdf
-    ? `<a class="export-link" href="/api/bills/${b.id}/pdf" target="_blank" rel="noopener">PDF</a>` : '';
+    ? `<a class="export-link" href="/api/bills/${b.id}/pdf" target="_blank" rel="noopener" data-action="view-pdf" data-id="${b.id}">PDF</a>` : '';
   return `<article class="bill-row" id="bill-${b.id}" aria-label="Bill ${esc(period)}">
     ${cell('cell-period', 'Period', `<strong class="bill-period">${esc(period)}${badge}</strong><span class="bill-sub">${sub}</span>`)}
     ${cell('cell-units', 'Units (kWh)', `${unitsLine(b.import_kwh, b.export_kwh, b.generation_kwh)}<span class="bill-sub">home use ${units(b.home_use_kwh)}</span>`)}
