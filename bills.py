@@ -8,14 +8,17 @@ database.py. Inverter data is used here only for the "since the last bill"
 estimate (generation after the newest bill x the learned value per kWh)
 and the default cost date.
 """
+import hashlib
 import json
 import math
+import os
 import re
 import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
+import bill_pdf
 import billing
 import config
 import database
@@ -26,6 +29,7 @@ MAX_UNITS = 1_000_000
 MAX_AMOUNT = 100_000_000
 MAX_ITEMS = 40
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_PDF_NAME_RE = re.compile(r"^[0-9a-f]{64}\.pdf$")
 
 
 class BillsError(Exception):
@@ -307,10 +311,15 @@ def get_bill(bill_id: int) -> dict:
 # ---------------------------------------------------------------------------
 # Bill writes
 # ---------------------------------------------------------------------------
-def _prepare(bill_id: Optional[int], row: dict, items: list, carried_in_given: bool):
+def _prepare(bill_id: Optional[int], row: dict, items: list, carried_in_given: bool,
+             pdf: Optional["_PdfUpload"] = None):
     def prepare(existing: list) -> tuple[dict, list]:
         current = next((b for b in existing if b["id"] == bill_id), None)
         others = [b for b in existing if b["id"] != bill_id]
+        if pdf is not None:
+            for b in others:
+                if b.get("pdf_sha256") == pdf.sha256:
+                    raise BillsError(409, f"This PDF is already saved with the bill for {_period_text(b)}")
         if row["invoice_no"]:
             for b in others:
                 if (b["invoice_no"] or "").lower() == row["invoice_no"].lower():
@@ -335,17 +344,121 @@ def _prepare(bill_id: Optional[int], row: dict, items: list, carried_in_given: b
             schedules, _ = load_tariffs()
             tariff = billing.pick_tariff(schedules, row["tariff_class"], row["period_end"])
             row["tariff_snapshot"] = json.dumps(tariff, sort_keys=True) if tariff else None
-        row["pdf_file"] = current.get("pdf_file") if current else row.get("pdf_file")
-        row["pdf_sha256"] = current.get("pdf_sha256") if current else row.get("pdf_sha256")
+        if pdf is not None:
+            # Last step before the insert: every check has passed. If the
+            # transaction still fails, create_bill() removes the file again.
+            pdf.write()
+            row["pdf_file"], row["pdf_sha256"] = pdf.name, pdf.sha256
+        else:
+            row["pdf_file"] = current.get("pdf_file") if current else None
+            row["pdf_sha256"] = current.get("pdf_sha256") if current else None
         return row, items
 
     return prepare
 
 
-def create_bill(payload: Any) -> dict:
+# ---------------------------------------------------------------------------
+# PDF storage: BILLS_DIR/<sha256>.pdf, written atomically
+# ---------------------------------------------------------------------------
+def bills_dir() -> Path:
+    return Path(config.BILLS_DIR)
+
+
+def _pdf_path(name: Optional[str]) -> Optional[Path]:
+    # Stored names are always <sha256>.pdf; anything else (a tampered row)
+    # must never become a path outside BILLS_DIR.
+    if not name or not _PDF_NAME_RE.match(name):
+        return None
+    return bills_dir() / name
+
+
+class _PdfUpload:
+    def __init__(self, data: bytes):
+        try:
+            bill_pdf.open_pdf(data)
+        except bill_pdf.PdfError as e:
+            raise BillsError(400, str(e))
+        self.data = data
+        self.sha256 = hashlib.sha256(data).hexdigest()
+        self.name = f"{self.sha256}.pdf"
+        self.created = False
+
+    def write(self) -> None:
+        folder = bills_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        final = folder / self.name
+        if final.exists():
+            return                       # same content (content-addressed name)
+        tmp = folder / f".{self.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+        try:
+            with open(tmp, "wb") as f:
+                f.write(self.data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, final)
+            self.created = True
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+
+    def discard(self) -> None:
+        if self.created:
+            try:
+                (bills_dir() / self.name).unlink()
+            except FileNotFoundError:
+                pass
+
+
+def _remove_pdf(name: Optional[str]) -> None:
+    path = _pdf_path(name)
+    if path is None:
+        return
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        print(f"[BILLS] could not delete {path}: {e}")
+
+
+def parse_upload(data: bytes) -> dict:
+    """Parse an uploaded bill PDF for review. Stores nothing."""
+    try:
+        out = bill_pdf.parse_pdf(data)
+    except bill_pdf.PdfError as e:
+        raise BillsError(400, str(e))
+    sha = hashlib.sha256(data).hexdigest()
+    invoice = (out["bill"].get("invoice_no") or "").lower()
+    for b in database.get_bills():
+        if b.get("pdf_sha256") == sha:
+            out["warnings"].insert(0, f"This PDF is already saved with the bill for {_period_text(b)}")
+        elif invoice and (b["invoice_no"] or "").lower() == invoice:
+            out["warnings"].insert(0, f"Invoice {out['bill']['invoice_no']} is already saved ({_period_text(b)})")
+    out["pdf"] = {"sha256": sha, "size": len(data)}
+    return out
+
+
+def pdf_for(bill_id: int) -> tuple[Path, str]:
+    """(path, download name) of a bill's stored PDF; BillsError(404) otherwise."""
+    b = database.get_bill(bill_id)
+    if b is None:
+        raise BillsError(404, "Bill not found")
+    path = _pdf_path(b.get("pdf_file"))
+    if path is None or not path.is_file():
+        raise BillsError(404, "No PDF stored for this bill")
+    return path, f"wbsedcl-bill-{b['period_end']}.pdf"
+
+
+def create_bill(payload: Any, pdf_data: Optional[bytes] = None) -> dict:
     row, items = validate_bill(payload)
+    pdf = _PdfUpload(pdf_data) if pdf_data is not None else None
     given = row["carried_in_kwh"] is not None
-    new_id = database.save_bill(None, _prepare(None, row, items, given))
+    try:
+        new_id = database.save_bill(None, _prepare(None, row, items, given, pdf))
+    except BaseException:
+        if pdf is not None:
+            pdf.discard()
+        raise
     return get_bill(new_id)
 
 
@@ -358,8 +471,10 @@ def update_bill(bill_id: int, payload: Any) -> dict:
 
 
 def delete_bill(bill_id: int) -> dict:
-    if database.delete_bill(bill_id) is None:
+    deleted = database.delete_bill(bill_id)
+    if deleted is None:
         raise BillsError(404, "Bill not found")
+    _remove_pdf(deleted.get("pdf_file"))
     return {"deleted": bill_id}
 
 

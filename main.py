@@ -27,12 +27,14 @@ from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 from fastapi import (
-    Body, Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect,
+    Body, Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import UploadFile
 
+import bill_pdf
 import bills
 import config
 import database
@@ -395,6 +397,43 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Solar Dashboard", lifespan=lifespan)
+
+class BillsBodyLimit:
+    """
+    Caps request bodies on the bills/costs write routes before anything
+    reads them: multipart uploads at the PDF limit plus room for the form
+    fields, JSON at 256 KB. A missing Content-Length is refused (browsers
+    always send it), so an oversize upload is never parsed or spooled.
+    """
+
+    JSON_LIMIT = 256 * 1024
+    UPLOAD_LIMIT = bill_pdf.MAX_PDF_BYTES + 256 * 1024
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] == "http" and scope["method"] in ("POST", "PUT")
+                and scope["path"].startswith(("/api/bills", "/api/costs"))):
+            headers = dict(scope["headers"])
+            multipart = headers.get(b"content-type", b"").lower().startswith(b"multipart/")
+            limit = self.UPLOAD_LIMIT if multipart else self.JSON_LIMIT
+            length = headers.get(b"content-length")
+            problem = None
+            if length is None:
+                if multipart or headers.get(b"transfer-encoding"):
+                    problem = (411, "Upload size unknown: Content-Length is required")
+            elif not length.isdigit() or int(length) > limit:
+                problem = (413, f"The PDF is larger than {bill_pdf.MAX_PDF_BYTES // (1024 * 1024)} MB"
+                           if multipart else "Request body too large")
+            if problem:
+                response = JSONResponse({"detail": problem[1]}, status_code=problem[0])
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(BillsBodyLimit)
 
 # CORS: any origin may read (GET). Writes need the custom X-Dashboard-Token
 # header, which forces a preflight; with only GET allowed (and no custom
@@ -790,9 +829,63 @@ async def api_bill(bill_id: int):
     return await asyncio.to_thread(_bills_call, bills.get_bill, bill_id)
 
 
+async def _read_upload(request: Request, fields: tuple) -> tuple[dict, Optional[bytes]]:
+    """(text fields, pdf bytes) from a multipart body; the size cap ran in BillsBodyLimit."""
+    try:
+        form = await request.form(max_files=1, max_fields=len(fields) + 1)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Couldn't read the upload")
+    try:
+        values = {k: form.get(k) for k in fields}
+        upload = form.get("pdf")
+        data = await upload.read(bill_pdf.MAX_PDF_BYTES + 1) if isinstance(upload, UploadFile) else None
+    finally:
+        await form.close()
+    return values, data
+
+
+# Create and parse read the body themselves (JSON or multipart), so they are
+# async; the token dependency runs before any body is read, and every
+# blocking step (PDF parsing, file and DB writes) goes to a worker thread.
 @app.post("/api/bills", status_code=201, dependencies=_WRITE)
-def api_create_bill(payload: Any = Body(None)):
-    return _bills_call(bills.create_bill, payload)
+async def api_create_bill(request: Request):
+    """Create a bill from JSON fields, or multipart: `bill` (JSON fields) + `pdf`."""
+    if request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
+        values, data = await _read_upload(request, ("bill",))
+        try:
+            payload = json.loads(values["bill"]) if isinstance(values["bill"], str) else None
+        except ValueError:
+            payload = None
+        if payload is None:
+            raise HTTPException(status_code=400, detail="The upload is missing the bill fields")
+    else:
+        try:
+            payload = await request.json()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Expected a JSON object with the bill fields")
+        data = None
+    return await asyncio.to_thread(_bills_call, bills.create_bill, payload, data)
+
+
+@app.post("/api/bills/parse", dependencies=_WRITE)
+async def api_parse_bill(request: Request):
+    """Multipart `pdf` -> parsed bill fields + warnings for review. Stores nothing."""
+    if not request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
+        raise HTTPException(status_code=400, detail="Upload the bill PDF as multipart form data")
+    _, data = await _read_upload(request, ())
+    if data is None:
+        raise HTTPException(status_code=400, detail="No PDF in the upload")
+    return await asyncio.to_thread(_bills_call, bills.parse_upload, data)
+
+
+@app.get("/api/bills/{bill_id}/pdf")
+async def api_bill_pdf(bill_id: int):
+    """The stored PDF, inline, for the browser's own viewer."""
+    path, name = await asyncio.to_thread(_bills_call, bills.pdf_for, bill_id)
+    return FileResponse(
+        path, media_type="application/pdf", filename=name, content_disposition_type="inline",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache"},
+    )
 
 
 @app.put("/api/bills/{bill_id}", dependencies=_WRITE)
