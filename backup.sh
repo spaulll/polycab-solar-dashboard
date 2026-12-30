@@ -67,6 +67,18 @@ EOF
   chmod 644 "$CONF"
 }
 
+# Bill PDFs folder: BILLS_DIR from the environment, else from .env, else the
+# app default; relative paths are relative to this project (as in config.py).
+bills_dir() {
+  local d="${BILLS_DIR:-}"
+  if [[ -z "$d" && -f "$ROOT/.env" ]]; then
+    d="$(grep -E '^[[:space:]]*BILLS_DIR=' "$ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+  fi
+  d="${d:-data/bills}"
+  [[ "$d" == /* ]] || d="$ROOT/$d"
+  printf '%s' "$d"
+}
+
 # ---------- prompting ----------
 
 ask() { # $1 prompt, $2 default -> $REPLY
@@ -164,14 +176,26 @@ PY
     exit 1
   fi
 
-  # 3. prune old snapshots
+  # 3. bill PDFs referenced by the DB, copied next to the snapshot
+  local bills_src bills_dst bills_note=""
+  bills_src="$(bills_dir)"
+  if [[ -d "$bills_src" ]] && compgen -G "$bills_src/*.pdf" >/dev/null; then
+    bills_dst="$BACKUP_DIR/bills-$stamp"
+    mkdir -p "$bills_dst"
+    cp -p "$bills_src"/*.pdf "$bills_dst"/
+    bills_note="; $(find "$bills_dst" -maxdepth 1 -type f -name '*.pdf' | wc -l) bill PDFs in $bills_dst"
+  fi
+
+  # 4. prune old snapshots (and their bill PDF copies)
   find "$BACKUP_DIR" -maxdepth 1 -type f -name 'journal-*.db' \
     -mtime "+${RETENTION_DAYS}" -delete
+  find "$BACKUP_DIR" -maxdepth 1 -type d -name 'bills-*' \
+    -mtime "+${RETENTION_DAYS}" -exec rm -rf {} +
 
   size="$(stat -c %s "$snapshot")"
   count="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'journal-*.db' | wc -l)"
 
-  echo "OK  stored backup at: $snapshot  (${size} bytes, integrity $verify, $count snapshots kept)"
+  echo "OK  stored backup at: $snapshot  (${size} bytes, integrity $verify, $count snapshots kept${bills_note})"
   echo "TIP this file is the only copy of your journal on this host — consider backing it up"
   echo "    from there (offsite copy, e.g. Zerobyte / B2 / an external disk)."
 }
