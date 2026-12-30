@@ -15,6 +15,8 @@ import {
 import { renderHistory, renderSessions, renderProfile, appendLivePoint, renderDailySummary, setDailyMonth, dailyMonthOptions, renderCumulative, setCumulativeRange, renderMonthly, setMonthlyRange, loadTodayProjection, updatePaceTag } from './charts.js';
 import { computeInsights, renderPeakInsight } from './insights.js';
 import { loadImpact } from './impact.js';
+// Bills view: self-wiring (loads on its own viewchange), imported for effect.
+import './bills.js';
 import { loadTemperature, updateCurrentTemp, clearCurrentTemp, initTemperature } from './temperature.js';
 import { loadWeatherImpact, initWeatherImpact } from './correlation.js';
 import { updateSunInfo, refreshSunInfo, startSunTicker } from './sun.js';
@@ -78,6 +80,11 @@ const VIEW_COPY = {
     kicker: 'Performance studio',
     title: 'Read between the watts.',
     subtitle: 'Yield, efficiency, savings, and thermal behavior in one focused workspace.',
+  },
+  bills: {
+    kicker: 'Bills & payback',
+    title: 'What the sun paid back.',
+    subtitle: 'Each bill against the same months without solar, and how much of the system it has paid off.',
   },
 };
 

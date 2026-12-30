@@ -1,11 +1,11 @@
-// Hash router for the three dashboard views (#/live, #/trends, #/insights).
+// Hash router for the dashboard views (#/live, #/trends, #/insights, #/bills).
 // Back/forward and deep links work for free off the URL hash; the last view
 // persists through prefs so a bare reload lands where the user left off.
 // Consumers subscribe once; the active-view DOM toggling lives with them.
 
 import { loadPref, savePref } from './prefs.js';
 
-export const VIEWS = ['live', 'trends', 'insights'];
+export const VIEWS = ['live', 'trends', 'insights', 'bills'];
 const DEFAULT_VIEW = 'live';
 
 let current = null;

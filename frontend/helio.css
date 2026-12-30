@@ -2118,6 +2118,530 @@ body { transition: background-color 520ms ease, color 380ms ease; }
   }
 }
 
+/* ==========================================================================
+   Bills & payback (#/bills)
+   Reuses the Studio vocabulary: a hero-accent card (like Savings & Impact),
+   .panel modules with section-index heads, meta rows, insight triptychs and
+   the weather/error-history overlay for the add/edit sheet.
+   ========================================================================== */
+.bills-notice {
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border-left: 2px solid var(--err);
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in srgb, var(--err) 9%, var(--panel));
+  color: var(--dim);
+  font-size: 12px;
+}
+.bills-bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+/* Payback hero card */
+.payback-workbench {
+  grid-column: span 5;
+  min-width: 0;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px 32px 32px 32px;
+  color: var(--hero-ink);
+  background: var(--hero-accent);
+}
+.payback-workbench .command-label { color: var(--hero-ink); }
+.payback-hero { min-width: 0; margin: 18px 0 14px; display: flex; flex-direction: column; }
+.payback-hero span { font-size: 10px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
+.payback-hero strong {
+  margin: 7px 0;
+  font-family: var(--display);
+  font-size: clamp(40px, 4.2vw, 58px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -.06em;
+  overflow-wrap: anywhere;
+}
+.payback-hero small { opacity: .72; }
+.payback-bar {
+  height: 8px;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(23, 32, 12, .16);
+}
+.payback-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hero-ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 760ms cubic-bezier(.22, 1, .36, 1);
+}
+.payback-workbench .meta-list { margin-top: 0; }
+.payback-workbench .meta-row { padding: 6px 0; }
+.payback-workbench .meta-list,
+.payback-workbench .meta-row,
+.payback-steps li { border-color: rgba(23, 32, 12, .18); }
+.payback-workbench .meta-row dt,
+.payback-workbench .meta-row dd { color: var(--hero-ink); }
+.payback-basis { margin: 10px 0 0; font-size: 11px; line-height: 1.45; opacity: .78; }
+.payback-workbench.is-setup .payback-bar,
+.payback-workbench.is-setup .meta-list { display: none; }
+.payback-steps {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: payback-step;
+}
+.payback-steps li {
+  min-width: 0;
+  padding: 11px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  border-top: 1px solid;
+  counter-increment: payback-step;
+}
+.payback-steps .step-text { min-width: 0; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.payback-steps .step-text::before {
+  content: counter(payback-step);
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(23, 32, 12, .35);
+  border-radius: 50%;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.payback-steps li.done .step-text { opacity: .62; }
+.payback-steps li.done .step-text::before { content: "✓"; border-color: transparent; background: rgba(23, 32, 12, .14); }
+.payback-steps li.done .step-actions { display: none; }
+.step-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Buttons (shared by the view and the sheet) */
+.bills-view .btn,
+.bills-overlay .btn {
+  min-height: 36px;
+  padding: 0 14px;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background-color: var(--glass-control);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bills-view .btn:hover,
+.bills-overlay .btn:hover { color: var(--text); border-color: var(--accent-line); }
+.bills-view .btn.primary,
+.bills-overlay .btn.primary { border-color: transparent; background: var(--accent); color: var(--bg); }
+.bills-view .btn.primary:hover,
+.bills-overlay .btn.primary:hover { box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 24%, transparent); }
+.bills-view .btn.ink { border-color: transparent; background: var(--hero-ink); color: var(--hero-accent); }
+.bills-view .btn.ink:hover { border-color: transparent; box-shadow: 0 6px 16px rgba(18, 23, 10, .22); }
+.bills-overlay .btn.danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+.bills-overlay .btn.danger.armed { border-color: transparent; background: var(--err); color: var(--panel); }
+.bills-view .btn:disabled,
+.bills-overlay .btn:disabled,
+.bills-view .export-link:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
+/* Banked units / value per kWh */
+.bank-workbench {
+  grid-column: span 7;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 32px 12px 32px 32px;
+}
+.bank-workbench .panel-body { flex: 1; align-content: center; }
+.bank-workbench .insight-value { font-size: clamp(26px, 2.35vw, 36px); white-space: nowrap; }
+/* Same rule as the Studio surfaces: primary figures never wait for a scroll reveal. */
+.js-anim .bills-view .reveal { opacity: 1; transform: none; transition: none; }
+.bills-note {
+  margin: 0 24px 20px;
+  padding: 11px 13px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  background: var(--accent-dim);
+  color: var(--dim);
+  font-size: 12px;
+}
+
+/* Bill ledger */
+.ledger-workbench { margin-top: 16px; border-radius: 32px 32px 12px 32px; }
+.costs-workbench { margin-top: 16px; border-radius: 12px 32px 32px 32px; }
+.ledger-body, .costs-body { padding: 4px 24px 20px; }
+.bills-empty { margin: 0; padding: 20px 0 4px; color: var(--faint); font-size: 13px; }
+.bills-empty.warn { color: var(--err); }
+.bills-view {
+  --ledger-cols: minmax(150px, 1.35fr) minmax(160px, 1.45fr) repeat(3, minmax(84px, 1fr)) minmax(80px, .8fr) minmax(56px, auto);
+}
+.ledger-cols,
+.bill-row {
+  display: grid;
+  grid-template-columns: var(--ledger-cols);
+  column-gap: 16px;
+}
+.ledger-cols {
+  padding: 14px 0 9px;
+  border-bottom: 1px solid var(--line);
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.fy-label {
+  margin: 18px 0 2px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.fy-label span { color: var(--faint); letter-spacing: .06em; text-transform: none; }
+.bill-row {
+  row-gap: 6px;
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 2px;
+}
+.bill-row.flash { animation: bill-row-flash 1.6s cubic-bezier(.22, 1, .36, 1); }
+@keyframes bill-row-flash {
+  0%, 30% { background: var(--accent-dim); box-shadow: 0 0 0 8px var(--accent-dim); }
+  100% { background: transparent; box-shadow: 0 0 0 8px transparent; }
+}
+.bill-row.fy-total { border-top: 1px solid var(--line-strong); border-bottom: 0; }
+.fy-total .bill-period { color: var(--dim); }
+.bill-cell { min-width: 0; }
+.cell-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.bill-period {
+  display: block;
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+.bill-sub { display: block; margin-top: 3px; color: var(--faint); font-size: 11px; line-height: 1.35; }
+.bill-sub.warn { color: var(--err); }
+.bill-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.bill-units b { color: var(--text); font-weight: 600; }
+.bill-num {
+  display: block;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bill-num.accent { color: var(--accent); font-weight: 600; }
+.cell-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.bill-notes {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  list-style: none;
+  color: var(--faint);
+  font-size: 11px;
+}
+.bill-notes li.warn { color: var(--err); }
+.bills-view .tag,
+.bills-overlay .tag {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 9px;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+.bills-view .tag.warn { color: var(--err); border-color: color-mix(in srgb, var(--err) 50%, transparent); }
+
+/* Cost entries */
+.cost-row {
+  min-width: 0;
+  padding: 12px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(32px, auto);
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.cost-main { min-width: 0; }
+.cost-label { display: block; color: var(--text); font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
+.cost-sub { display: block; margin-top: 2px; color: var(--faint); font-size: 11px; overflow-wrap: anywhere; }
+.cost-link {
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--steel);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.cost-link:hover { color: var(--accent); }
+.cost-amount {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.cost-totals { margin: 2px 0 0; border-top: 0; }
+.cost-totals .meta-row.net dt,
+.cost-totals .meta-row.net dd { color: var(--text); font-weight: 600; }
+.cost-totals .meta-row.net dd { font-size: 14px; }
+
+/* Add / edit sheet: fixed head and actions, the fields scroll between. The
+   card's side padding moves onto those three parts so the scroll area (and
+   its scrollbar) can run edge to edge without overflowing the card. */
+.weather-card.form-card {
+  --form-pad: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-width: 720px;
+  padding-left: 0;
+  padding-right: 0;
+}
+.bills-form { min-height: 0; flex: 1 1 auto; display: flex; flex-direction: column; }
+.form-head {
+  flex: none;
+  padding: 6px 44px 14px calc(var(--form-pad) + 2px);
+  border-bottom: 1px solid var(--line);
+}
+/* The weather sheet's header wash has a hairline at a fixed height; here the
+   divider belongs to .form-head, whatever its height. */
+.weather-card.form-card::before { border-bottom: 0; }
+.form-title { margin: 4px 0 0; font-family: var(--display); font-size: 22px; font-weight: 500; letter-spacing: -.035em; }
+.form-sub { margin: 6px 0 0; color: var(--dim); font-size: 12px; }
+.form-sub.warn { color: var(--err); }
+.form-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0 var(--form-pad) 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.bills-form[aria-busy="true"] .form-scroll { opacity: .6; pointer-events: none; }
+.form-section { min-width: 0; margin: 0; padding: 14px 0 10px; border: 0; border-top: 1px solid var(--line); }
+.form-section:first-child { border-top: 0; }
+/* Floated legend: renders as normal content instead of cutting the border. */
+.form-legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 0;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.form-legend + * { clear: both; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.field { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.field-wide { grid-column: 1 / -1; }
+.field-label {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.field-label i { margin-left: 4px; font-style: normal; letter-spacing: 0; text-transform: none; opacity: .75; }
+.field-hint { color: var(--faint); font-size: 11px; line-height: 1.35; }
+.form-note { margin: 0 0 10px; }
+.bills-form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background-color: var(--glass-control);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.bills-form select { padding-right: 28px; }
+.bills-form textarea { min-height: 64px; resize: vertical; font-family: var(--sans); line-height: 1.4; }
+.bills-form :is(input, select, textarea):hover { border-color: var(--accent-line); }
+.bills-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bills-form [aria-invalid="true"] {
+  border-color: var(--err);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--err) 45%, transparent);
+}
+.bills-form ::placeholder { color: var(--faint); opacity: 1; }
+.charges { display: flex; flex-direction: column; gap: 8px; }
+.charge-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 150px 36px;
+  align-items: center;
+  gap: 8px;
+}
+.charge-remove {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--faint);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.charge-remove:hover { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+.charges-foot {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.charge-totals { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+.form-actions {
+  flex: none;
+  margin-top: 4px;
+  padding: 14px var(--form-pad) 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.form-actions-gap { flex: 1 1 auto; }
+.token-card .form-scroll { padding-bottom: 14px; }
+
+/* Entrance choreography, same timings as the other views. */
+.view.active > .bills-bento { animation: liquid-surface-in 560ms cubic-bezier(.22, 1, .36, 1) 30ms both; }
+.view.active > .ledger-workbench { animation: liquid-surface-in 620ms cubic-bezier(.22, 1, .36, 1) 90ms both; }
+.view.active > .costs-workbench { animation: liquid-surface-in 660ms cubic-bezier(.22, 1, .36, 1) 150ms both; }
+
+@media (min-width: 1020px) {
+  .weather-card.form-card {
+    width: min(640px, calc(100vw - 48px));
+    max-height: min(820px, calc(100dvh - 48px));
+  }
+  .weather-card.form-card { --form-pad: 24px; }
+  .weather-card.token-card { width: 420px; }
+}
+
+/* Ledger stacks into cards once the seven columns stop fitting. */
+@media (max-width: 1100px) {
+  .payback-workbench, .bank-workbench { grid-column: 1 / -1; }
+  .ledger-cols { display: none; }
+  .bill-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "period period saved"
+      "actual without bank"
+      "units units actions"
+      "notes notes notes";
+    column-gap: 12px;
+    row-gap: 12px;
+    padding: 16px 0;
+  }
+  .cell-period { grid-area: period; }
+  .cell-saved { grid-area: saved; text-align: right; }
+  .cell-actual { grid-area: actual; }
+  .cell-without { grid-area: without; }
+  .cell-bank { grid-area: bank; }
+  .cell-units { grid-area: units; }
+  .cell-actions { grid-area: actions; align-self: end; }
+  .bill-notes { grid-area: notes; }
+  .cell-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-bottom: 4px;
+    display: block;
+    overflow: hidden;
+    clip: auto;
+    color: var(--faint);
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+  }
+  .cell-period .cell-label { display: none; }
+  .cell-saved .bill-num { font-size: 15px; }
+}
+
+@media (max-width: 620px) {
+  .bills-bento { gap: 10px; }
+  .payback-workbench { border-radius: 10px 24px 24px 24px; }
+  .ledger-workbench, .costs-workbench, .bank-workbench { margin-top: 10px; border-radius: 22px; }
+  .bank-workbench { margin-top: 0; }
+  .ledger-body, .costs-body { padding: 0 16px 16px; }
+  .bills-note { margin: 0 16px 16px; }
+  .cost-row { gap: 12px; }
+  .bills-form :is(input, select, textarea) { font-size: 16px; }   /* no iOS zoom on focus */
+  .charge-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-areas: "label label label" "amount kind remove";
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .charge-label { grid-area: label; }
+  .charge-amount { grid-area: amount; }
+  .charge-kind { grid-area: kind; }
+  .charge-remove { grid-area: remove; }
+  .form-actions .btn { min-height: 42px; }
+  :is(html[data-mobile-motion="probing"], html[data-mobile-motion="balanced"]) .view.active > :is(.bills-bento, .ledger-workbench, .costs-workbench) {
+    animation-name: mobile-surface-in;
+  }
+}
+
+@media (max-width: 380px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .field-wide { grid-column: auto; }
+}
+
 /* Reduced motion pins .tabbar to `transform: none` (styles.css), which also
    drops the floating dock's translateX(-50%) centring and pushes it off the
    right edge on phones. Centre it with auto margins instead. */

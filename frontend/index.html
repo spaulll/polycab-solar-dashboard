@@ -94,6 +94,12 @@
         <path d="m15.5 8.5-2 5-5 2 2-5z"/>
       </g>
     </symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/>
+        <path d="M9 8h6M9 11.5h6M9 15h3.5"/>
+      </g>
+    </symbol>
     <symbol id="i-alert" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
@@ -180,6 +186,11 @@
         <span class="nav-index">03</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-compass"/></svg>
         <span class="nav-copy">Studio</span>
+      </button>
+      <button data-nav="bills" type="button" aria-label="Bills view">
+        <span class="nav-index">04</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-receipt"/></svg>
+        <span class="nav-copy">Bills</span>
       </button>
     </nav>
 
@@ -373,6 +384,38 @@
           </section>
         </div>
       </section>
+
+      <section class="view bills-view" data-view="bills">
+        <p class="bills-notice" id="billsNotice" hidden></p>
+        <div class="bills-bento">
+          <section class="payback-workbench" id="paybackCard">
+            <span class="command-label">Payback</span>
+            <div class="payback-hero"><span id="paybackLabel">Recovered</span><strong id="paybackRecovered">–</strong><small id="paybackOf">–</small></div>
+            <div class="payback-bar" id="paybackBar" role="progressbar" aria-label="Share of the system cost recovered" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="paybackFill"></span></div>
+            <dl class="meta-list"><div class="meta-row"><dt>Remaining</dt><dd id="paybackRemaining">–</dd></div><div class="meta-row"><dt>Paid back by</dt><dd id="paybackDate">–</dd></div><div class="meta-row"><dt>Rate</dt><dd id="paybackRate">–</dd></div></dl>
+            <p class="payback-basis" id="paybackBasis" hidden></p>
+            <ol class="payback-steps" id="paybackSteps" hidden>
+              <li data-step="costs"><span class="step-text">Add the install cost and the subsidy</span><span class="step-actions"><button class="btn ink" type="button" data-action="add-cost" data-kind="install">Install cost</button><button class="btn ink" type="button" data-action="add-cost" data-kind="subsidy">Subsidy</button></span></li>
+              <li data-step="bills"><span class="step-text">Add your first bill</span><span class="step-actions"><button class="btn ink" type="button" data-action="add-bill">Add bill</button></span></li>
+            </ol>
+          </section>
+          <section class="panel bank-workbench">
+            <div class="panel-head"><div class="panel-head-main"><span class="section-index">Net metering</span><h3 class="panel-title">Banked units and what a kWh is worth</h3></div></div>
+            <div class="panel-body insight-triptych"><div class="insight"><h4 class="insight-label">Banked units</h4><p class="insight-value accent" id="bankUnits">–</p><p class="insight-sub" id="bankAsOf">after the first bill</p></div><div class="insight"><h4 class="insight-label">Lapsed</h4><p class="insight-value" id="bankLapsed">–</p><p class="insight-sub">banked units reset each 1 April</p></div><div class="insight"><h4 class="insight-label">Value per kWh</h4><p class="insight-value" id="bankValue">–</p><p class="insight-sub" id="bankValueSub">saved per generated kWh</p></div></div>
+            <p class="bills-note" id="bankExpiry" hidden></p>
+          </section>
+        </div>
+
+        <section class="panel ledger-workbench">
+          <div class="panel-head"><div class="panel-head-main"><span class="section-index">Bill ledger</span><h3 class="panel-title">Every bill against the same months without solar</h3></div><button class="btn primary" type="button" data-action="add-bill">Add bill</button></div>
+          <div class="ledger-body" id="billsLedger"><p class="bills-empty">Loading bills…</p></div>
+        </section>
+
+        <section class="panel costs-workbench">
+          <div class="panel-head"><div class="panel-head-main"><span class="section-index">Investment</span><h3 class="panel-title">What the system cost</h3></div><button class="btn" type="button" data-action="add-cost">Add cost</button></div>
+          <div class="costs-body" id="costsList"><p class="bills-empty">Loading costs…</p></div>
+        </section>
+      </section>
     </main>
 
     <footer><span>Helio / Solar operating system</span><span>Private · Local · Yours</span></footer>
@@ -402,6 +445,30 @@
     <div class="weather-drag" id="errorsDrag" aria-hidden="true"><span class="weather-drag-bar"></span></div>
     <button class="weather-close" id="errorsClose" aria-label="Close">×</button>
     <h3 class="errors-title">Error History</h3><p class="errors-sub" id="errorsSub">–</p><div class="errors-list" id="errorsList"></div>
+  </div>
+</div>
+
+<div class="weather-overlay bills-overlay" id="billFormOverlay" hidden>
+  <div class="weather-card form-card" role="dialog" aria-modal="true" aria-labelledby="billFormTitle">
+    <div class="weather-drag" id="billFormDrag" aria-hidden="true"><span class="weather-drag-bar"></span></div>
+    <button class="weather-close" id="billFormClose" type="button" aria-label="Close">×</button>
+    <form class="bills-form" id="billForm" novalidate>
+      <div class="form-head"><span class="weather-eyebrow" id="billFormKicker">Bills</span><h3 class="form-title" id="billFormTitle">Add a bill</h3><p class="form-sub" id="billFormSub"></p></div>
+      <div class="form-scroll" id="billFormBody"></div>
+      <div class="form-actions"><button class="btn danger" type="button" id="billFormDelete" hidden>Delete</button><span class="form-actions-gap"></span><button class="btn" type="button" id="billFormCancel">Cancel</button><button class="btn primary" type="submit" id="billFormSave">Save</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="weather-overlay bills-overlay token-overlay" id="tokenOverlay" hidden>
+  <div class="weather-card form-card token-card" role="dialog" aria-modal="true" aria-labelledby="tokenTitle">
+    <div class="weather-drag" id="tokenDrag" aria-hidden="true"><span class="weather-drag-bar"></span></div>
+    <button class="weather-close" id="tokenClose" type="button" aria-label="Close">×</button>
+    <form class="bills-form" id="tokenForm" novalidate>
+      <div class="form-head"><span class="weather-eyebrow">Write access</span><h3 class="form-title" id="tokenTitle">Enter the write token</h3><p class="form-sub" id="tokenSub">Saving needs the WRITE_TOKEN from the server’s .env. It is kept in this browser after the first save.</p></div>
+      <div class="form-scroll"><label class="field field-wide"><span class="field-label">Write token</span><input id="tokenInput" type="password" autocomplete="off" spellcheck="false" required></label></div>
+      <div class="form-actions"><span class="form-actions-gap"></span><button class="btn" type="button" id="tokenCancel">Cancel</button><button class="btn primary" type="submit">Continue</button></div>
+    </form>
   </div>
 </div>
 
