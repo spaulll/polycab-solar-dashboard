@@ -73,6 +73,19 @@ function fmtMoney(amount, currency = ''){
   return cur + Math.round(n).toLocaleString('en-IN');
 }
 
+// Exact money for ledgers (bills, payback): full Indian digit grouping, no
+// lakh compaction. digits 'auto' shows paise only when there are any
+// (₹1,27,809 / ₹7,780.99); pass 2 to always show them (₹792.00). Negative
+// amounts keep their sign before the currency (−₹78,000).
+function fmtMoneyExact(amount, currency = '', digits = 'auto'){
+  if(amount === null || amount === undefined || amount === '' || Number.isNaN(Number(amount))) return '–';
+  const n = Number(amount);
+  const abs = Math.abs(n);
+  const places = digits === 'auto' ? (Math.abs(abs - Math.round(abs)) < 0.005 ? 0 : 2) : digits;
+  const text = abs.toLocaleString('en-IN', { minimumFractionDigits: places, maximumFractionDigits: places });
+  return (n < 0 && Number(text.replace(/,/g, '')) !== 0 ? '−' : '') + (currency || '') + text;
+}
+
 // CO2 avoided in human units: kilograms below a tonne, tonnes above
 // (switch at >= 1000 kg). Returns [value, unit] like fmtEnergy,
 // or null when there is no value to show.
@@ -84,4 +97,4 @@ function fmtCO2(kg){
     : [Math.round(n).toString(), 'kg'];
 }
 
-export { fmt, fmtTime, fmtTimeShort, localDayKey, fmtClock, fmtDuration, fmtEnergy, fmtMoney, fmtCO2 };
+export { fmt, fmtTime, fmtTimeShort, localDayKey, fmtClock, fmtDuration, fmtEnergy, fmtMoney, fmtMoneyExact, fmtCO2 };

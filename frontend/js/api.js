@@ -114,6 +114,51 @@ function fetchTomorrowForecast(){
   return getJSON('/api/forecast/tomorrow');
 }
 
+// ---------- Bills & payback ----------
+// Unlike getJSON these check the status: a non-2xx response rejects with an
+// Error carrying .status and the server's message (FastAPI `detail`), so
+// the Bills view can toast it instead of failing silently.
+async function requestJSON(path, { method = 'GET', body, token } = {}){
+  const headers = {};
+  if(body !== undefined) headers['Content-Type'] = 'application/json';
+  if(token) headers['X-Dashboard-Token'] = token;
+  let res;
+  try{
+    res = await fetch(API_BASE + path, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }catch(e){
+    throw Object.assign(new Error('The dashboard server is unreachable'), { status: 0 });
+  }
+  let data = null;
+  try{ data = await res.json(); }catch(e){ /* empty or non-JSON body */ }
+  if(!res.ok){
+    const d = data && data.detail;
+    const message = typeof d === 'string' ? d
+      : Array.isArray(d) && d[0]?.msg ? d[0].msg
+      : `Request failed (${res.status})`;
+    throw Object.assign(new Error(message), { status: res.status });
+  }
+  return data;
+}
+
+function fetchBills(){
+  return requestJSON('/api/bills');
+}
+
+function fetchPayback(){
+  return requestJSON('/api/payback');
+}
+
+function fetchCosts(){
+  return requestJSON('/api/costs');
+}
+
+// Create / edit / delete a bill or cost entry; `token` is the WRITE_TOKEN.
+function writeBillsData(method, path, body, token){
+  return requestJSON(path, { method, body, token });
+}
+
 function csvExportURL(range){
   return `${API_BASE}/api/export?range=${range}`;
 }
@@ -137,5 +182,9 @@ export {
   fetchPowercutCount,
   fetchErrors,
   fetchWeather,
+  fetchBills,
+  fetchPayback,
+  fetchCosts,
+  writeBillsData,
   csvExportURL,
 };
