@@ -844,12 +844,8 @@ async def _read_upload(request: Request, fields: tuple) -> tuple[dict, Optional[
     return values, data
 
 
-# Create and parse read the body themselves (JSON or multipart), so they are
-# async; the token dependency runs before any body is read, and every
-# blocking step (PDF parsing, file and DB writes) goes to a worker thread.
-@app.post("/api/bills", status_code=201, dependencies=_WRITE)
-async def api_create_bill(request: Request):
-    """Create a bill from JSON fields, or multipart: `bill` (JSON fields) + `pdf`."""
+async def _read_bill_body(request: Request) -> tuple[Any, Optional[bytes]]:
+    """(bill fields, pdf bytes or None) from JSON, or multipart `bill` (JSON) + `pdf`."""
     if request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
         values, data = await _read_upload(request, ("bill",))
         try:
@@ -858,24 +854,43 @@ async def api_create_bill(request: Request):
             payload = None
         if payload is None:
             raise HTTPException(status_code=400, detail="The upload is missing the bill fields")
-    else:
-        try:
-            payload = await request.json()
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Expected a JSON object with the bill fields")
-        data = None
+        return payload, data
+    try:
+        return await request.json(), None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Expected a JSON object with the bill fields")
+
+
+# Create, edit and parse read the body themselves (JSON or multipart), so
+# they are async; the token dependency runs before any body is read, and
+# every blocking step (PDF parsing, file and DB writes) goes to a worker
+# thread.
+@app.post("/api/bills", status_code=201, dependencies=_WRITE)
+async def api_create_bill(request: Request):
+    """Create a bill from JSON fields, or multipart: `bill` (JSON fields) + `pdf`."""
+    payload, data = await _read_bill_body(request)
     return await asyncio.to_thread(_bills_call, bills.create_bill, payload, data)
 
 
+@app.put("/api/bills/{bill_id}", dependencies=_WRITE)
+async def api_update_bill(bill_id: int, request: Request):
+    """Edit a bill (JSON); multipart with a `pdf` also attaches or replaces its PDF."""
+    payload, data = await _read_bill_body(request)
+    return await asyncio.to_thread(_bills_call, bills.update_bill, bill_id, payload, data)
+
+
 @app.post("/api/bills/parse", dependencies=_WRITE)
-async def api_parse_bill(request: Request):
-    """Multipart `pdf` -> parsed bill fields + warnings for review. Stores nothing."""
+async def api_parse_bill(request: Request, exclude: Optional[int] = Query(None)):
+    """
+    Multipart `pdf` -> parsed bill fields + warnings for review. Stores
+    nothing. `exclude` = the bill being edited (no duplicate warning for it).
+    """
     if not request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
         raise HTTPException(status_code=400, detail="Upload the bill PDF as multipart form data")
     _, data = await _read_upload(request, ())
     if data is None:
         raise HTTPException(status_code=400, detail="No PDF in the upload")
-    return await asyncio.to_thread(_bills_call, bills.parse_upload, data)
+    return await asyncio.to_thread(_bills_call, bills.parse_upload, data, exclude)
 
 
 @app.get("/api/bills/{bill_id}/pdf")
@@ -886,11 +901,6 @@ async def api_bill_pdf(bill_id: int):
         path, media_type="application/pdf", filename=name, content_disposition_type="inline",
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache"},
     )
-
-
-@app.put("/api/bills/{bill_id}", dependencies=_WRITE)
-def api_update_bill(bill_id: int, payload: Any = Body(None)):
-    return _bills_call(bills.update_bill, bill_id, payload)
 
 
 @app.delete("/api/bills/{bill_id}", dependencies=_WRITE)

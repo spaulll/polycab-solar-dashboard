@@ -312,9 +312,11 @@ def get_bill(bill_id: int) -> dict:
 # Bill writes
 # ---------------------------------------------------------------------------
 def _prepare(bill_id: Optional[int], row: dict, items: list, carried_in_given: bool,
-             pdf: Optional["_PdfUpload"] = None):
+             pdf: Optional["_PdfUpload"] = None, replaced: Optional[dict] = None):
     def prepare(existing: list) -> tuple[dict, list]:
         current = next((b for b in existing if b["id"] == bill_id), None)
+        if replaced is not None and current is not None:
+            replaced["pdf_file"] = current.get("pdf_file")
         others = [b for b in existing if b["id"] != bill_id]
         if pdf is not None:
             for b in others:
@@ -421,8 +423,11 @@ def _remove_pdf(name: Optional[str]) -> None:
         print(f"[BILLS] could not delete {path}: {e}")
 
 
-def parse_upload(data: bytes) -> dict:
-    """Parse an uploaded bill PDF for review. Stores nothing."""
+def parse_upload(data: bytes, exclude_id: Optional[int] = None) -> dict:
+    """
+    Parse an uploaded bill PDF for review. Stores nothing. `exclude_id` is
+    the bill being edited: it is left out of the duplicate warnings.
+    """
     try:
         out = bill_pdf.parse_pdf(data)
     except bill_pdf.PdfError as e:
@@ -430,6 +435,8 @@ def parse_upload(data: bytes) -> dict:
     sha = hashlib.sha256(data).hexdigest()
     invoice = (out["bill"].get("invoice_no") or "").lower()
     for b in database.get_bills():
+        if b["id"] == exclude_id:
+            continue
         if b.get("pdf_sha256") == sha:
             out["warnings"].insert(0, f"This PDF is already saved with the bill for {_period_text(b)}")
         elif invoice and (b["invoice_no"] or "").lower() == invoice:
@@ -462,11 +469,25 @@ def create_bill(payload: Any, pdf_data: Optional[bytes] = None) -> dict:
     return get_bill(new_id)
 
 
-def update_bill(bill_id: int, payload: Any) -> dict:
+def update_bill(bill_id: int, payload: Any, pdf_data: Optional[bytes] = None) -> dict:
+    """Edit a bill; with `pdf_data` the PDF is attached, replacing any earlier one."""
     row, items = validate_bill(payload)
+    pdf = _PdfUpload(pdf_data) if pdf_data is not None else None
     given = row["carried_in_kwh"] is not None
-    if database.save_bill(bill_id, _prepare(bill_id, row, items, given)) is None:
+    replaced: dict = {}
+    try:
+        saved = database.save_bill(bill_id, _prepare(bill_id, row, items, given, pdf, replaced))
+    except BaseException:
+        if pdf is not None:
+            pdf.discard()
+        raise
+    if saved is None:
+        if pdf is not None:
+            pdf.discard()
         raise BillsError(404, "Bill not found")
+    # The old file goes only after the new row is committed.
+    if pdf is not None and replaced.get("pdf_file") and replaced["pdf_file"] != pdf.name:
+        _remove_pdf(replaced["pdf_file"])
     return get_bill(bill_id)
 
 
