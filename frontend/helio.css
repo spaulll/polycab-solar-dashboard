@@ -2648,6 +2648,34 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 .pdf-attached span { min-width: 0; }
 .pdf-attached b { color: var(--text); font-weight: 600; }
 .form-link { color: var(--accent); text-underline-offset: 3px; }
+.pdf-panel:empty { display: none; }
+.pdf-panel > .pdf-attached:last-child { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.bills-overlay .pdf-attach-btn { position: relative; overflow: hidden; cursor: pointer; }
+.bills-overlay .pdf-attach-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bills-overlay .pdf-attach-btn[aria-busy="true"] { pointer-events: none; opacity: .7; }
+.bills-form .pdf-attach-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pdf-diff {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pdf-diff .parse-title { margin: 0; color: var(--text); font-weight: 600; }
+.pdf-diff ul { margin: 6px 0 10px; padding-left: 18px; }
+.pdf-diff b { color: var(--text); font-weight: 600; }
 
 /* .btn and .meta-row set display, which beats the hidden attribute; restore
    it (same fix as .tag[hidden] / .weather-overlay[hidden] in styles.css). */
