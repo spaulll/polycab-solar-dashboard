@@ -84,7 +84,7 @@ const VIEW_COPY = {
   bills: {
     kicker: 'Bills & payback',
     title: 'What the sun paid back.',
-    subtitle: 'Each bill against the same months without solar, and how much of the system it has paid off.',
+    subtitle: 'What each bill saved, and the road to paying off the system.',
   },
 };
 
