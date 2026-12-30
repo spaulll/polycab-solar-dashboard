@@ -2412,15 +2412,24 @@ body { transition: background-color 520ms ease, color 380ms ease; }
   .bills-view .icon-btn svg { width: 18px; height: 18px; }
 }
 
-/* Cost entries */
+/* Cost entries: label | edit (fixed column, reserved on every row) | amount.
+   The amount is always the last column, so every amount ends on the same
+   right edge as the totals below. */
+.costs-body { --cost-edit-w: 32px; }
 .cost-row {
   min-width: 0;
   padding: 12px 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(32px, auto);
+  grid-template-columns: minmax(0, 1fr) var(--cost-edit-w) auto;
   align-items: center;
   gap: 16px;
   border-bottom: 1px solid var(--line);
+}
+.cost-action { width: var(--cost-edit-w); }
+/* Rows share one set of columns, so the edit buttons line up too. */
+@supports (grid-template-columns: subgrid) {
+  .cost-rows { display: grid; grid-template-columns: minmax(0, 1fr) var(--cost-edit-w) auto; column-gap: 16px; }
+  .cost-row { grid-column: 1 / -1; grid-template-columns: subgrid; }
 }
 .cost-main { min-width: 0; }
 .cost-label { display: block; color: var(--text); font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
@@ -2440,6 +2449,7 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 }
 .cost-link:hover { color: var(--accent); }
 .cost-amount {
+  justify-self: end;
   color: var(--text);
   font-family: var(--mono);
   font-size: 13px;
@@ -2447,6 +2457,7 @@ body { transition: background-color 520ms ease, color 380ms ease; }
   text-align: right;
   white-space: nowrap;
 }
+@media (pointer: coarse) { .costs-body { --cost-edit-w: 40px; } }
 .cost-totals { margin: 2px 0 0; border-top: 0; }
 .cost-totals .meta-row.net dt,
 .cost-totals .meta-row.net dd { color: var(--text); font-weight: 600; }

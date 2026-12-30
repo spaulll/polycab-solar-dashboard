@@ -994,8 +994,8 @@ function renderBank(){
   if(p.expiry) exp.textContent = `${units(p.expiry.units)} banked units expire on ${fmtDay(p.expiry.date)}.`;
 }
 
-function editButton(action, id, label){
-  return `<button class="icon-btn" type="button" data-action="${action}" data-id="${id}" aria-label="${esc(label)}" title="Edit">`
+function editButton(action, id, label, extraClass = ''){
+  return `<button class="icon-btn${extraClass ? ' ' + extraClass : ''}" type="button" data-action="${action}" data-id="${id}" aria-label="${esc(label)}" title="Edit">`
     + '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-edit"/></svg></button>';
 }
 
@@ -1084,13 +1084,13 @@ function renderCosts(){
   };
   const rows = costs.map(c => `<div class="cost-row">
       <div class="cost-main"><span class="cost-label">${esc(c.label)}${kindTag(c)}</span><span class="cost-sub${c.date_source === 'entered' ? '' : ' muted'}">${costDateText(c)}${c.note ? ` · ${esc(c.note)}` : ''}</span></div>
+      ${editButton('edit-cost', c.id, `Edit ${c.label}`, 'cost-action')}
       <span class="cost-amount">${moneyAuto(c.amount)}</span>
-      ${editButton('edit-cost', c.id, `Edit ${c.label}`)}
     </div>`);
   const billRows = bill_costs.map(c => `<div class="cost-row from-bill">
       <div class="cost-main"><span class="cost-label">${esc(c.label)} <span class="tag">On bill</span></span><button class="cost-link" type="button" data-action="show-bill" data-id="${c.bill_id}">Bill ${esc(fmtPeriod(c.period_start, c.period_end))}</button></div>
-      <span class="cost-amount">${moneyAuto(c.amount)}</span>
       <span class="cost-action" aria-hidden="true"></span>
+      <span class="cost-amount">${moneyAuto(c.amount)}</span>
     </div>`);
   host.innerHTML = `<div class="cost-rows">${rows.concat(billRows).join('')}</div>
     <dl class="meta-list cost-totals">
