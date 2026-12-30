@@ -226,9 +226,10 @@ TARIFF_SLABS = _env_slabs("TARIFF_SLABS")
 # writes entirely; reads stay open like the rest of the API. Generate one
 # with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 WRITE_TOKEN: str = os.environ.get("WRITE_TOKEN", "").strip()
-# Where uploaded bill PDFs are stored, as <sha256>.pdf (the uploaded file
-# name is never used on disk). Relative paths resolve against this project
-# directory. Not covered by backup.sh: back this folder up separately.
+# Where uploaded bill PDFs are stored: one folder per financial year, named
+# after the bill period, e.g. FY2026-27/wbsedcl_2026-07-04_to_2026-09-30.pdf
+# (the uploaded file name is never used). Relative paths resolve against
+# this project directory. Not covered by backup.sh: back it up separately.
 BILLS_DIR: str = str(
     (Path(__file__).resolve().parent / os.environ.get("BILLS_DIR", "data/bills").strip()).resolve()
 )

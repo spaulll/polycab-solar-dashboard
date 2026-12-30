@@ -29,7 +29,6 @@ MAX_UNITS = 1_000_000
 MAX_AMOUNT = 100_000_000
 MAX_ITEMS = 40
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_PDF_NAME_RE = re.compile(r"^[0-9a-f]{64}\.pdf$")
 
 
 class BillsError(Exception):
@@ -312,11 +311,15 @@ def get_bill(bill_id: int) -> dict:
 # Bill writes
 # ---------------------------------------------------------------------------
 def _prepare(bill_id: Optional[int], row: dict, items: list, carried_in_given: bool,
-             pdf: Optional["_PdfUpload"] = None, replaced: Optional[dict] = None):
+             pdf: Optional["_PdfUpload"] = None, files: Optional[dict] = None):
+    """
+    The save_bill() callback. `files` collects the PDF file move to do once
+    the transaction has committed: {"old": stored name, "new": target name}.
+    """
+    files = {} if files is None else files
+
     def prepare(existing: list) -> tuple[dict, list]:
         current = next((b for b in existing if b["id"] == bill_id), None)
-        if replaced is not None and current is not None:
-            replaced["pdf_file"] = current.get("pdf_file")
         others = [b for b in existing if b["id"] != bill_id]
         if pdf is not None:
             for b in others:
@@ -346,32 +349,64 @@ def _prepare(bill_id: Optional[int], row: dict, items: list, carried_in_given: b
             schedules, _ = load_tariffs()
             tariff = billing.pick_tariff(schedules, row["tariff_class"], row["period_end"])
             row["tariff_snapshot"] = json.dumps(tariff, sort_keys=True) if tariff else None
+        # The stored name always follows the bill's period, so an upload or
+        # a date change both end with the file at pdf_name(). Periods can't
+        # overlap (checked above), so the name is unique.
+        target = pdf_name(row["period_start"], row["period_end"])
+        old = current.get("pdf_file") if current else None
         if pdf is not None:
-            # Last step before the insert: every check has passed. If the
-            # transaction still fails, create_bill() removes the file again.
-            pdf.write()
-            row["pdf_file"], row["pdf_sha256"] = pdf.name, pdf.sha256
+            # Every check has passed: stage the upload in BILLS_DIR. It is
+            # moved to its name only after the transaction commits.
+            pdf.stage()
+            row["pdf_file"], row["pdf_sha256"] = target, pdf.sha256
+            files.update(old=old, new=target)
+        elif old:
+            row["pdf_file"], row["pdf_sha256"] = target, current.get("pdf_sha256")
+            files.update(old=old, new=target)
         else:
-            row["pdf_file"] = current.get("pdf_file") if current else None
-            row["pdf_sha256"] = current.get("pdf_sha256") if current else None
+            row["pdf_file"] = row["pdf_sha256"] = None
         return row, items
 
     return prepare
 
 
 # ---------------------------------------------------------------------------
-# PDF storage: BILLS_DIR/<sha256>.pdf, written atomically
+# PDF storage: BILLS_DIR/FY<yyyy-yy>/wbsedcl_<period start>_to_<period end>.pdf
+# Readable, date-sorted names, one folder per financial year (the same
+# grouping as the Bills tab). Duplicates are caught by the sha256 column.
 # ---------------------------------------------------------------------------
+PDF_PREFIX = "wbsedcl"
+_PDF_NAME_RE = re.compile(
+    r"(?:FY\d{4}-\d{2}/[a-z0-9]+_\d{4}-\d{2}-\d{2}_to_\d{4}-\d{2}-\d{2}"
+    r"|[0-9a-f]{64})\.pdf"         # second form: <sha256>.pdf from before readable names
+)
+
+
 def bills_dir() -> Path:
     return Path(config.BILLS_DIR)
 
 
+def pdf_name(period_start: str, period_end: str) -> str:
+    """Stored name (relative to BILLS_DIR) for a bill's PDF, from its period."""
+    folder = billing.fy_label(period_end).replace(" ", "")      # "FY 2026-27" -> "FY2026-27"
+    return f"{folder}/{PDF_PREFIX}_{period_start}_to_{period_end}.pdf"
+
+
 def _pdf_path(name: Optional[str]) -> Optional[Path]:
-    # Stored names are always <sha256>.pdf; anything else (a tampered row)
-    # must never become a path outside BILLS_DIR.
-    if not name or not _PDF_NAME_RE.match(name):
+    # Only names this module produces map to a path, so a tampered row can
+    # never point outside BILLS_DIR.
+    if not name or not _PDF_NAME_RE.fullmatch(name):
         return None
     return bills_dir() / name
+
+
+def _prune_dir(folder: Path) -> None:
+    """Remove a financial-year folder once its last PDF is gone."""
+    if folder != bills_dir() and bills_dir() in folder.parents:
+        try:
+            folder.rmdir()
+        except OSError:
+            pass                         # not empty (or already gone)
 
 
 class _PdfUpload:
@@ -382,33 +417,51 @@ class _PdfUpload:
             raise BillsError(400, str(e))
         self.data = data
         self.sha256 = hashlib.sha256(data).hexdigest()
-        self.name = f"{self.sha256}.pdf"
-        self.created = False
+        self.tmp: Optional[Path] = None
 
-    def write(self) -> None:
+    def stage(self) -> None:
+        """Write the upload to a temp file in BILLS_DIR (same filesystem as its target)."""
         folder = bills_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        final = folder / self.name
-        if final.exists():
-            return                       # same content (content-addressed name)
-        tmp = folder / f".{self.name}.{os.getpid()}.{threading.get_ident()}.tmp"
-        try:
-            with open(tmp, "wb") as f:
-                f.write(self.data)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, final)
-            self.created = True
-        finally:
-            if tmp.exists():
-                tmp.unlink()
+        self.tmp = folder / f".upload-{self.sha256[:16]}-{os.getpid()}-{threading.get_ident()}.tmp"
+        with open(self.tmp, "wb") as f:
+            f.write(self.data)
+            f.flush()
+            os.fsync(f.fileno())
+
+    def commit_to(self, dest: Path) -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(self.tmp, dest)       # atomic; replaces an earlier PDF of the same bill
+        self.tmp = None
 
     def discard(self) -> None:
-        if self.created:
+        if self.tmp is not None:
             try:
-                (bills_dir() / self.name).unlink()
+                self.tmp.unlink()
             except FileNotFoundError:
                 pass
+            self.tmp = None
+
+
+def _finish_files(files: dict, pdf: Optional[_PdfUpload]) -> None:
+    """After the commit: move the upload in, or rename the stored PDF to the new period."""
+    new, old = files.get("new"), files.get("old")
+    dest = _pdf_path(new)
+    if dest is None:
+        return
+    try:
+        if pdf is not None:
+            pdf.commit_to(dest)
+            if old and old != new:
+                _remove_pdf(old)
+        elif old and old != new:
+            src = _pdf_path(old)
+            if src is not None and src.is_file():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(src, dest)
+                _prune_dir(src.parent)
+    except OSError as e:
+        print(f"[BILLS] could not store {dest}: {e}")
 
 
 def _remove_pdf(name: Optional[str]) -> None:
@@ -421,6 +474,8 @@ def _remove_pdf(name: Optional[str]) -> None:
         pass
     except OSError as e:
         print(f"[BILLS] could not delete {path}: {e}")
+        return
+    _prune_dir(path.parent)
 
 
 def parse_upload(data: bytes, exclude_id: Optional[int] = None) -> dict:
@@ -453,30 +508,35 @@ def pdf_for(bill_id: int) -> tuple[Path, str]:
     path = _pdf_path(b.get("pdf_file"))
     if path is None or not path.is_file():
         raise BillsError(404, "No PDF stored for this bill")
-    return path, f"wbsedcl-bill-{b['period_end']}.pdf"
+    return path, Path(pdf_name(b["period_start"], b["period_end"])).name
 
 
 def create_bill(payload: Any, pdf_data: Optional[bytes] = None) -> dict:
     row, items = validate_bill(payload)
     pdf = _PdfUpload(pdf_data) if pdf_data is not None else None
     given = row["carried_in_kwh"] is not None
+    files: dict = {}
     try:
-        new_id = database.save_bill(None, _prepare(None, row, items, given, pdf))
+        new_id = database.save_bill(None, _prepare(None, row, items, given, pdf, files))
     except BaseException:
         if pdf is not None:
             pdf.discard()
         raise
+    _finish_files(files, pdf)
     return get_bill(new_id)
 
 
 def update_bill(bill_id: int, payload: Any, pdf_data: Optional[bytes] = None) -> dict:
-    """Edit a bill; with `pdf_data` the PDF is attached, replacing any earlier one."""
+    """
+    Edit a bill; with `pdf_data` the PDF is attached, replacing any earlier
+    one. A stored PDF is renamed when the bill's period changes.
+    """
     row, items = validate_bill(payload)
     pdf = _PdfUpload(pdf_data) if pdf_data is not None else None
     given = row["carried_in_kwh"] is not None
-    replaced: dict = {}
+    files: dict = {}
     try:
-        saved = database.save_bill(bill_id, _prepare(bill_id, row, items, given, pdf, replaced))
+        saved = database.save_bill(bill_id, _prepare(bill_id, row, items, given, pdf, files))
     except BaseException:
         if pdf is not None:
             pdf.discard()
@@ -485,9 +545,7 @@ def update_bill(bill_id: int, payload: Any, pdf_data: Optional[bytes] = None) ->
         if pdf is not None:
             pdf.discard()
         raise BillsError(404, "Bill not found")
-    # The old file goes only after the new row is committed.
-    if pdf is not None and replaced.get("pdf_file") and replaced["pdf_file"] != pdf.name:
-        _remove_pdf(replaced["pdf_file"])
+    _finish_files(files, pdf)
     return get_bill(bill_id)
 
 
