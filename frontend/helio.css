@@ -2117,3 +2117,17 @@ body { transition: background-color 520ms ease, color 380ms ease; }
     transform: none;
   }
 }
+
+/* Reduced motion pins .tabbar to `transform: none` (styles.css), which also
+   drops the floating dock's translateX(-50%) centring and pushes it off the
+   right edge on phones. Centre it with auto margins instead. */
+@media (prefers-reduced-motion: reduce) and (max-width: 860px) {
+  .tabbar,
+  .app-sidebar .tabbar {
+    left: 0;
+    right: 0;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    margin-inline: auto;
+  }
+}
