@@ -559,7 +559,7 @@ document.getElementById('dailyMonth').addEventListener('change', (e) => {
 
 document.getElementById('csvBtn').addEventListener('click', () => {
   window.location.href = csvExportURL(state.range);
-  toast(`CSV export for ${state.range === 'all' ? 'all data' : state.range} downloading`, 'ok');
+  toast(`CSV export for ${state.range === 'all' ? 'all data' : state.range} downloading`, { kind: 'ok' });
 });
 
 // ---------- Live pull-to-refresh ----------

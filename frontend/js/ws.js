@@ -20,7 +20,7 @@ function connectWebSocket(onMessage){
     setConn('live');
     if(wasDegraded){
       wasDegraded = false;
-      toast('Back online', 'ok');
+      toast('Back online', { kind: 'ok' });
     }
     if(reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer = null; }
   };
