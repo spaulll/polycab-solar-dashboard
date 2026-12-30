@@ -7,6 +7,11 @@
 // /api/costs); this module only renders them and collects form input.
 // Writes send the WRITE_TOKEN header; the token is asked for on the first
 // save and kept in localStorage once the server has accepted it.
+//
+// Adding a bill starts from the PDF: it's parsed server-side (nothing is
+// stored), the form opens pre-filled with any warnings for review, and the
+// PDF is uploaded with the reviewed fields on save. "Enter manually" opens
+// the same form without a PDF.
 
 import { fetchBills, fetchPayback, fetchCosts, writeBillsData } from './api.js';
 import { fmtMoneyExact } from './format.js';
@@ -27,6 +32,11 @@ const COST_KIND_LABEL = Object.fromEntries(COST_KINDS);
 const COST_SIGN = { install: 1, fee: 1, repair: 1, subsidy: -1 };
 // Typical WBSEDCL charge lines, offered (without amounts) on a new manual bill.
 const DEFAULT_CHARGES = ['Energy Charge', 'Fixed/Demand Charge', 'Government Subsidy', 'Meter Rent'];
+const MAX_PDF_BYTES = 5 * 1024 * 1024;   // same cap as the server
+// Parsed fields copied into the form (items are handled separately).
+const PARSED_FIELDS = ['invoice_no', 'period_start', 'period_end', 'bill_date', 'months_covered',
+  'tariff_class', 'connected_load_kva', 'import_kwh', 'export_kwh', 'carried_in_kwh',
+  'generation_kwh', 'billable_kwh', 'carry_forward_kwh', 'gross_amount'];
 
 let data = null;        // { bills, payback, costs } from the last load
 let loadSeq = 0;
@@ -290,25 +300,33 @@ function latestBill(){
   return data?.bills?.bills?.[0] || null;   // newest first
 }
 
-function openBillForm(bill = null){
+function newBillDefaults(){
   const prev = latestBill();
-  const v = bill || {
+  return {
     period_start: prev ? prev.period_end : '',
     months_covered: prev ? prev.months_covered : '',
     tariff_class: prev ? prev.tariff_class : '',
     connected_load_kva: prev ? prev.connected_load_kva : '',
     items: DEFAULT_CHARGES.map(label => ({ label, kind: 'energy' })),
   };
+}
+
+function pdfStepHTML(){
+  return `<div class="pdf-step" id="pdfStep">
+      <label class="pdf-drop" id="pdfDrop" for="bf-pdf">
+        <input class="pdf-input" id="bf-pdf" type="file" accept="application/pdf,.pdf" aria-describedby="pdfDropSub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-receipt"/></svg>
+        <span class="pdf-drop-title"><span class="on-fine">Drop the bill PDF here</span><span class="on-touch">Choose the bill PDF</span></span>
+        <span class="pdf-drop-sub" id="pdfDropSub"><span class="on-fine">or click to choose it · </span>text PDFs up to 5 MB; the figures are read for you to check</span>
+      </label>
+      <button class="export-link pdf-manual" type="button" data-action="manual-entry">Enter manually</button>
+    </div>`;
+}
+
+function billFieldsHTML(v){
   const val = k => (v[k] === null || v[k] === undefined) ? '' : v[k];
   const c = cur();
-  form = { type: 'bill', id: bill ? bill.id : null, record: bill };
-  el('billFormKicker').textContent = bill ? 'Edit bill' : 'New bill';
-  el('billFormTitle').textContent = bill ? fmtPeriod(bill.period_start, bill.period_end) : 'Add a bill';
-  el('billFormSub').textContent = bill
-    ? 'Changes recompute this bill’s savings and the payback.'
-    : 'Copy the figures from the bill. Required fields are marked; the rest are optional.';
-  el('billFormBody').innerHTML =
-    section('Period',
+  return section('Period',
       field({ key: 'period_start', label: 'Period start', type: 'date', value: val('period_start'), required: true, hint: 'Previous reading date' })
       + field({ key: 'period_end', label: 'Period end', type: 'date', value: val('period_end'), required: true, hint: 'Present reading date' })
       + field({ key: 'months_covered', label: 'Bill months', value: val('months_covered'), required: true, min: 0, hint: '3 quarterly, 1 monthly; decimals for a transition bill' })
@@ -334,11 +352,91 @@ function openBillForm(bill = null){
       + field({ key: 'amount_paid', label: `Amount paid (${c})`, value: val('amount_paid'), min: 0 })
       + field({ key: 'paid_date', label: 'Paid date', type: 'date', value: val('paid_date') })
       + field({ key: 'notes', label: 'Notes', type: 'textarea', value: val('notes'), wide: true }));
+}
+
+function openBillForm(bill = null){
+  form = { type: 'bill', id: bill ? bill.id : null, record: bill, pdfFile: null };
+  el('billFormKicker').textContent = bill ? 'Edit bill' : 'New bill';
+  el('billFormTitle').textContent = bill ? fmtPeriod(bill.period_start, bill.period_end) : 'Add a bill';
+  el('billFormSub').innerHTML = bill
+    ? 'Changes recompute this bill’s savings and the payback.'
+      + (bill.has_pdf ? ` <a class="form-link" href="/api/bills/${bill.id}/pdf" target="_blank" rel="noopener">View the PDF</a>` : '')
+    : 'Start from the bill PDF, or enter the figures by hand.';
+  el('billFormBody').innerHTML = bill
+    ? billFieldsHTML(bill)
+    : pdfStepHTML() + `<div class="bill-fields" id="billFields" hidden><div id="pdfReview"></div>${billFieldsHTML(newBillDefaults())}</div>`;
   el('billFormDelete').hidden = !bill;
   el('billFormSave').textContent = bill ? 'Save changes' : 'Save bill';
+  el('billFormSave').hidden = !bill;
   prepareForm();
   updateChargeTotals();
-  formDialog.open(el('bf-period_start'));
+  if(!bill) el('bf-pdf').addEventListener('change', e => { if(e.target.files[0]) readPdf(e.target.files[0]); });
+  formDialog.open(el(bill ? 'bf-period_start' : 'bf-pdf'));
+}
+
+// Show the form fields (after a PDF was read, or for manual entry).
+function showBillFields(focus = true){
+  el('pdfStep')?.remove();
+  el('billFields').hidden = false;
+  el('billFormSave').hidden = false;
+  el('billFormSub').textContent = form.pdfFile
+    ? 'Check every figure against the bill, then save.'
+    : 'Copy the figures from the bill. Required fields are marked; the rest are optional.';
+  el('billFormBody').scrollTop = 0;
+  if(focus) el('bf-period_start').focus({ preventScroll: true });
+}
+
+function fmtSize(bytes){
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function renderPdfReview(file, warnings){
+  const notes = warnings.length
+    ? `<div class="parse-notes warn" role="status"><p class="parse-title">Check before saving</p><ul>${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`
+    : '<div class="parse-notes ok" role="status"><p class="parse-title">Read from the PDF with no problems found</p><p>Still compare the figures with the bill before saving.</p></div>';
+  el('pdfReview').innerHTML = `${notes}<p class="pdf-attached"><span>PDF: <b>${esc(file.name)}</b> · ${fmtSize(file.size)}, saved with the bill</span><button class="export-link" type="button" data-action="remove-pdf">Remove</button></p>`;
+}
+
+function setValue(key, value){
+  const input = el(`bf-${key}`);
+  if(!input || value === null || value === undefined) return;
+  input.value = String(value);
+}
+
+async function readPdf(file){
+  const current = form;
+  if(!current || current.type !== 'bill') return;
+  const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+  if(!isPdf){ toast('Choose a PDF file', { kind: 'warn' }); el('bf-pdf').value = ''; return; }
+  if(file.size > MAX_PDF_BYTES){ toast('The PDF is larger than 5 MB', { kind: 'warn' }); el('bf-pdf').value = ''; return; }
+  const drop = el('pdfDrop');
+  drop.setAttribute('aria-busy', 'true');
+  el('pdfDropSub').textContent = `Reading ${file.name}…`;
+  const fd = new FormData();
+  fd.append('pdf', file, file.name);
+  let res;
+  try{
+    res = await write('POST', '/api/bills/parse', fd);
+  }catch(err){
+    toast(err.message, { kind: 'warn', timeout: 6000 });
+  }
+  if(form !== current || !el('pdfDrop')) return;   // dialog closed or reopened meanwhile
+  drop.removeAttribute('aria-busy');
+  el('bf-pdf').value = '';
+  if(!res){
+    el('pdfDropSub').textContent = 'Text PDFs up to 5 MB; the figures are read for you to check';
+    return;
+  }
+  form.pdfFile = file;
+  const b = res.bill || {};
+  for(const key of PARSED_FIELDS) setValue(key, b[key]);
+  if(Array.isArray(b.items) && b.items.length){
+    el('billCharges').innerHTML = b.items.map(chargeRow).join('');
+  }
+  renderPdfReview(file, res.warnings || []);
+  formDirty = true;
+  updateChargeTotals();
+  showBillFields();
 }
 
 function openCostForm(cost = null, presetKind = null){
@@ -359,6 +457,7 @@ function openCostForm(cost = null, presetKind = null){
     + field({ key: 'date', label: 'Date', type: 'date', value: cost?.date || '', hint: dateHint })
     + field({ key: 'note', label: 'Note', type: 'textarea', value: cost?.note || '', wide: true }));
   el('billFormDelete').hidden = !cost;
+  el('billFormSave').hidden = false;
   el('billFormSave').textContent = cost ? 'Save changes' : 'Save cost';
   prepareForm();
   updateCostHint();
@@ -425,6 +524,23 @@ function updateChargeTotals(){
 
 view.addEventListener('click', onAction);
 el('billFormOverlay').addEventListener('click', onAction);
+
+// Drag and drop onto the PDF zone (the file input under it takes the drop
+// natively); anywhere else in the sheet a dropped file must not replace
+// the page.
+el('billFormOverlay').addEventListener('dragover', e => {
+  const zone = e.target.closest?.('#pdfDrop');
+  if(zone) zone.classList.add('drag');
+  else e.preventDefault();
+});
+el('billFormOverlay').addEventListener('dragleave', e => {
+  const zone = e.target.closest?.('#pdfDrop');
+  if(zone && !zone.contains(e.relatedTarget)) zone.classList.remove('drag');
+});
+el('billFormOverlay').addEventListener('drop', e => {
+  el('pdfDrop')?.classList.remove('drag');
+  if(!e.target.closest?.('#pdfDrop')) e.preventDefault();
+});
 
 // ---------- Validation + submit ----------
 class FormError extends Error {
@@ -526,10 +642,16 @@ el('billForm').addEventListener('submit', async e => {
   const base = form.type === 'bill' ? '/api/bills' : '/api/costs';
   const editing = form.id !== null;
   const what = form.type === 'bill' ? 'Bill' : 'Cost';
+  let payload = body;
+  if(form.type === 'bill' && !editing && form.pdfFile){
+    payload = new FormData();
+    payload.append('bill', JSON.stringify(body));
+    payload.append('pdf', form.pdfFile, form.pdfFile.name);
+  }
   setSaving(true);
   el('billFormSave').textContent = 'Saving…';
   try{
-    const res = await write(editing ? 'PUT' : 'POST', editing ? `${base}/${form.id}` : base, body);
+    const res = await write(editing ? 'PUT' : 'POST', editing ? `${base}/${form.id}` : base, payload);
     if(res === null) return;                      // token prompt cancelled; keep the form
     formDirty = false;
     setSaving(false);
@@ -599,6 +721,14 @@ function onAction(e){
       break;
     }
     case 'show-bill': showBill(id); break;
+    case 'manual-entry': showBillFields(); break;
+    case 'remove-pdf': {
+      form.pdfFile = null;
+      el('pdfReview').innerHTML = '';
+      el('billFormSub').textContent = 'No PDF will be saved with this bill.';
+      formDirty = true;
+      break;
+    }
     case 'add-charge': {
       el('billCharges').insertAdjacentHTML('beforeend', chargeRow());
       const rows = el('billCharges').querySelectorAll('.charge-label');

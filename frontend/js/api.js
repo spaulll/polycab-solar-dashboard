@@ -118,14 +118,17 @@ function fetchTomorrowForecast(){
 // Unlike getJSON these check the status: a non-2xx response rejects with an
 // Error carrying .status and the server's message (FastAPI `detail`), so
 // the Bills view can toast it instead of failing silently.
+// A FormData body (PDF upload) is sent as multipart; anything else as JSON.
 async function requestJSON(path, { method = 'GET', body, token } = {}){
   const headers = {};
-  if(body !== undefined) headers['Content-Type'] = 'application/json';
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+  if(body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
   if(token) headers['X-Dashboard-Token'] = token;
   let res;
   try{
     res = await fetch(API_BASE + path, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      method, headers,
+      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
     });
   }catch(e){
     throw Object.assign(new Error('The dashboard server is unreachable'), { status: 0 });
@@ -154,7 +157,8 @@ function fetchCosts(){
   return requestJSON('/api/costs');
 }
 
-// Create / edit / delete a bill or cost entry; `token` is the WRITE_TOKEN.
+// Create / edit / delete a bill or cost entry, or upload a bill PDF
+// (`body` as FormData); `token` is the WRITE_TOKEN.
 function writeBillsData(method, path, body, token){
   return requestJSON(path, { method, body, token });
 }
