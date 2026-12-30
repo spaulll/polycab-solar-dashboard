@@ -1730,6 +1730,18 @@ def get_generation_summary() -> dict:
                 "using_slabs": _using_slabs,
             },
         }
+        # Bill-based figures (None until a bill has savings). Additive: the
+        # flat-tariff fields above keep their meaning; the panel switches
+        # to this block when it is present. A failure here must never take
+        # the KPI strip down with it.
+        try:
+            # Deferred import: bills.py reads through this module, so a
+            # top-level import would cycle.
+            import bills
+            impact["bills"] = bills.impact_block(series, month_kwh, year_kwh, today)
+        except Exception as e:
+            print(f"[BILLS] impact block failed: {e}")
+            impact["bills"] = None
     else:
         impact = {"enabled": False}
 
