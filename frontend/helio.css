@@ -2577,6 +2577,12 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 .form-actions-gap { flex: 1 1 auto; }
 .token-card .form-scroll { padding-bottom: 14px; }
 
+/* .btn and .meta-row set display, which beats the hidden attribute; restore
+   it (same fix as .tag[hidden] / .weather-overlay[hidden] in styles.css). */
+.bills-view [hidden],
+.bills-overlay [hidden],
+.meta-row[hidden] { display: none; }
+
 /* Entrance choreography, same timings as the other views. */
 .view.active > .bills-bento { animation: liquid-surface-in 560ms cubic-bezier(.22, 1, .36, 1) 30ms both; }
 .view.active > .ledger-workbench { animation: liquid-surface-in 620ms cubic-bezier(.22, 1, .36, 1) 90ms both; }
