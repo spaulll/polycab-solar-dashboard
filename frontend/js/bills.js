@@ -652,7 +652,9 @@ function renderPayback(){
 
   const steps = el('paybackSteps');
   steps.hidden = ready;
-  steps.querySelector('[data-step="costs"]').classList.toggle('done', p.has_costs);
+  const kinds = new Set((data.costs?.costs || []).map(c => c.kind));
+  steps.querySelector('[data-step="install"]').classList.toggle('done', kinds.has('install'));
+  steps.querySelector('[data-step="subsidy"]').classList.toggle('done', kinds.has('subsidy'));
   steps.querySelector('[data-step="bills"]').classList.toggle('done', p.has_bills);
 
   swapText(el('paybackLabel'), s.paid_back ? 'Paid back' : 'Recovered');
