@@ -204,13 +204,15 @@ GRID_CO2_KG_PER_KWH: float = _env_float("GRID_CO2_KG_PER_KWH", 0.72)
 PLANT_CAPACITY_KWP: float = _env_float("PLANT_CAPACITY_KWP", 0.0)
 
 # --- Slab tariff (WBSEDCL generic telescopic engine) ---
-# TARIFF_SLABS is a JSON array of {upto, rate} slabs, e.g. Urban A(DM-U)
-# 2025-26 (WBERC order 20.03.2025, eff. 01.04.2025 — verify against your bill;
-# aggregators disagree on subsidised vs gross and urban vs rural, so this is
-# a user-correctable prefill, not hardcoded truth):
-# [{"upto":34,"rate":5.04},{"upto":60,"rate":6.33},{"upto":100,"rate":7.12},
-#  {"upto":200,"rate":7.52},{"upto":300,"rate":7.69},{"upto":null,"rate":9.22}]
-# (fixed ₹30/kVA + MVCA ~₹0.23 extra; rural slightly lower; Lifeline separate).
+# TARIFF_SLABS is a JSON array of monthly {upto, rate} slabs for the "Est.
+# bill offset" row, e.g. domestic rural A(DM-R) 2025-26 (WBERC order dated
+# 20.03.2025, eff. 01.04.2025) -- use the slabs for the tariff class printed
+# on your bill:
+# [{"upto":34,"rate":5.00},{"upto":60,"rate":6.24},{"upto":100,"rate":6.89},
+#  {"upto":200,"rate":7.44},{"upto":300,"rate":7.61},{"upto":null,"rate":9.22}]
+# Rates are the energy charge before the state subsidy; fixed charge, meter
+# rent, MVCA and the subsidy are not included. (Bill-based savings use the
+# full tariff schedules in tariffs/wbsedcl.json instead.)
 # Empty/invalid -> flat ELECTRICITY_TARIFF fallback. TARIFF_TYPE selects the
 # engine; only "telescopic" (incremental per-slab) is supported — any other
 # or empty value also falls back to flat.

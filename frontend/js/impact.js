@@ -106,9 +106,10 @@ function render(summary){
     const mode = bill.using_slabs ? '@ slabs' : '@ flat';
     swapText(el('impactBill'), `${fmtMoney(bill.rs, cur)} (${Number(bill.kwh).toFixed(1)} kWh ${mode})`);
     el('impactBill').title =
-      'Estimated bill offset for this month’s generation. Rates are ' +
-      'user-configured estimates (WBSEDCL slabs or flat tariff) — confirm ' +
-      'Urban vs Rural against your bill; fixed charges/MVCA not included.';
+      'Estimated bill offset for this month’s generation, from the ' +
+      'TARIFF_SLABS energy rates in .env (or the flat tariff). Use the slabs ' +
+      'for the tariff class printed on your bill; fixed charge, meter rent, ' +
+      'MVCA and the state subsidy are not included.';
   }else{
     if(billRow) billRow.hidden = true;
   }
