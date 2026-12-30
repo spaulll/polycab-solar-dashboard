@@ -14,8 +14,9 @@ This starts:
 - REST endpoints for historical queries, daily summaries, and CSV export.
 - A WebSocket endpoint at /ws for live updates.
 
-Local-network-only tool: no auth, no HTTPS, CORS wide open by design.
-Bill/cost writes are the exception: they need the WRITE_TOKEN header.
+Local-network-only tool: no login and no HTTPS. Reads are open (CORS
+allows any origin for GET); bill/cost writes need the WRITE_TOKEN header and
+are not allowed cross-origin.
 """
 import asyncio
 import datetime
@@ -395,13 +396,14 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Solar Dashboard", lifespan=lifespan)
 
-# Wide-open CORS: local-network tool, no auth/hardening by design.
+# CORS: any origin may read (GET). Writes need the custom X-Dashboard-Token
+# header, which forces a preflight; with only GET allowed (and no custom
+# headers) the preflight fails, so other sites can't write even with a token.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET"],
 )
 
 
