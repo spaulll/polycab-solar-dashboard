@@ -228,7 +228,7 @@ TARIFF_SLABS = _env_slabs("TARIFF_SLABS")
 WRITE_TOKEN: str = os.environ.get("WRITE_TOKEN", "").strip()
 # Where uploaded bill PDFs are stored, as <sha256>.pdf (the uploaded file
 # name is never used on disk). Relative paths resolve against this project
-# directory. backup.sh copies it next to each DB snapshot.
+# directory. Not covered by backup.sh: back this folder up separately.
 BILLS_DIR: str = str(
     (Path(__file__).resolve().parent / os.environ.get("BILLS_DIR", "data/bills").strip()).resolve()
 )
