@@ -1,0 +1,32 @@
+{
+  "discom": "WBSEDCL",
+  "about": "Tariff schedules for the Bills & Payback savings model. All values are monthly: slab widths, fixed charge, fixed subsidy, minimum charge and meter rent are multiplied by each bill's months_covered. Slab rates are in rupees per kWh, charges in rupees per kVA per month (meter rent per month). Every slab list ends with an open slab (upto null). A new WBERC order means a new schedule with a later effective_from; keep the old ones so past bills still resolve. A bill uses the schedule for its tariff class with the latest effective_from on or before its period end.",
+  "schedules": [
+    {
+      "tariff_class": "A(DM-R)",
+      "name": "Domestic rural (LT)",
+      "effective_from": "2025-04-01",
+      "energy_slabs": [
+        {"upto": 34, "rate": 5.00},
+        {"upto": 60, "rate": 6.24},
+        {"upto": 100, "rate": 6.89},
+        {"upto": 200, "rate": 7.44},
+        {"upto": 300, "rate": 7.61},
+        {"upto": null, "rate": 9.22}
+      ],
+      "subsidy_slabs": [
+        {"upto": 34, "rate": 0.90},
+        {"upto": 60, "rate": 0.90},
+        {"upto": 100, "rate": 0.74},
+        {"upto": 200, "rate": 0.79},
+        {"upto": 300, "rate": 0.80},
+        {"upto": null, "rate": 0.00}
+      ],
+      "fixed_charge_per_kva_month": 30.00,
+      "fixed_subsidy_per_kva_month": 10.00,
+      "minimum_charge_per_kva_month": 75.00,
+      "meter_rent_per_month": 20.00,
+      "source": "WBERC tariff order dated 20.03.2025, FY 2025-26 (gist of tariff order): https://wbsedcl.in/irj/go/km/docs/internet/new_website/pdf/Tariff_Volumn/Gist%20of%20Tariff%20Order%202025-26_28_03.pdf"
+    }
+  ]
+}
