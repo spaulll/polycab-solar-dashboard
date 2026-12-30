@@ -2458,6 +2458,17 @@ body { transition: background-color 520ms ease, color 380ms ease; }
   white-space: nowrap;
 }
 @media (pointer: coarse) { .costs-body { --cost-edit-w: 40px; } }
+/* Mouse users see a cost row's edit button only while hovering the row (or
+   tabbing to it); its column stays reserved, so nothing shifts. Touch
+   screens have no hover, so they always show it. */
+@media (hover: hover) and (pointer: fine) {
+  .cost-row .icon-btn.cost-action {
+    opacity: 0;
+    transition: opacity 160ms ease, color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  }
+  .cost-row:hover .icon-btn.cost-action,
+  .cost-row:focus-within .icon-btn.cost-action { opacity: 1; }
+}
 .cost-totals { margin: 2px 0 0; border-top: 0; }
 .cost-totals .meta-row.net dt,
 .cost-totals .meta-row.net dd { color: var(--text); font-weight: 600; }
