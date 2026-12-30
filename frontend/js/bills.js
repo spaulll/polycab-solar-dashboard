@@ -994,6 +994,11 @@ function renderBank(){
   if(p.expiry) exp.textContent = `${units(p.expiry.units)} banked units expire on ${fmtDay(p.expiry.date)}.`;
 }
 
+function editButton(action, id, label){
+  return `<button class="icon-btn" type="button" data-action="${action}" data-id="${id}" aria-label="${esc(label)}" title="Edit">`
+    + '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-edit"/></svg></button>';
+}
+
 function cell(cls, label, body){
   return `<div class="bill-cell ${cls}"><span class="cell-label">${label}</span>${body}</div>`;
 }
@@ -1025,7 +1030,7 @@ function billRow(b){
     ${cell('cell-without', 'Without solar', `<span class="bill-num">${money(b.without_solar_inr)}</span>`)}
     ${cell('cell-saved', 'Saved', `<span class="bill-num accent">${money(b.saved_inr)}</span>`)}
     ${cell('cell-bank', 'Banked', `<span class="bill-num">${units(b.carry_forward_kwh)}</span>${lapsed}`)}
-    <div class="bill-cell cell-actions">${pdf}<button class="export-link" type="button" data-action="edit-bill" data-id="${b.id}">Edit</button></div>
+    <div class="bill-cell cell-actions">${pdf}${editButton('edit-bill', b.id, `Edit bill ${period}`)}</div>
     ${notes.length ? `<ul class="bill-notes">${notes.join('')}</ul>` : ''}
   </article>`;
 }
@@ -1080,7 +1085,7 @@ function renderCosts(){
   const rows = costs.map(c => `<div class="cost-row">
       <div class="cost-main"><span class="cost-label">${esc(c.label)}${kindTag(c)}</span><span class="cost-sub${c.date_source === 'entered' ? '' : ' muted'}">${costDateText(c)}${c.note ? ` · ${esc(c.note)}` : ''}</span></div>
       <span class="cost-amount">${moneyAuto(c.amount)}</span>
-      <button class="export-link" type="button" data-action="edit-cost" data-id="${c.id}">Edit</button>
+      ${editButton('edit-cost', c.id, `Edit ${c.label}`)}
     </div>`);
   const billRows = bill_costs.map(c => `<div class="cost-row from-bill">
       <div class="cost-main"><span class="cost-label">${esc(c.label)} <span class="tag">On bill</span></span><button class="cost-link" type="button" data-action="show-bill" data-id="${c.bill_id}">Bill ${esc(fmtPeriod(c.period_start, c.period_end))}</button></div>

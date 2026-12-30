@@ -2389,6 +2389,29 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 }
 .bills-view .tag.warn { color: var(--err); border-color: color-mix(in srgb, var(--err) 50%, transparent); }
 
+/* Icon-only actions (edit) */
+.bills-view .icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+.bills-view .icon-btn svg { width: 16px; height: 16px; }
+.bills-view .icon-btn:hover { color: var(--accent); border-color: var(--line-strong); background: var(--glass-control); }
+.bills-view .icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+@media (pointer: coarse) {
+  .bills-view .icon-btn { width: 40px; height: 40px; }
+  .bills-view .icon-btn svg { width: 18px; height: 18px; }
+}
+
 /* Cost entries */
 .cost-row {
   min-width: 0;
