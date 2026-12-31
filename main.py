@@ -899,7 +899,9 @@ async def api_bill_pdf(bill_id: int):
     path, name = await asyncio.to_thread(_bills_call, bills.pdf_for, bill_id)
     return FileResponse(
         path, media_type="application/pdf", filename=name, content_disposition_type="inline",
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache"},
+        # no-store: the browser must not keep a copy of the bill (it has the
+        # consumer's name and address) in its disk cache.
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
     )
 
 
