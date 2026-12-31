@@ -2282,14 +2282,19 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 .ledger-body, .costs-body { padding: 4px 24px 20px; }
 .bills-empty { margin: 0; padding: 20px 0 4px; color: var(--faint); font-size: 13px; }
 .bills-empty.warn { color: var(--err); }
+/* Every ledger row (header, bills, year totals) is its own grid on these
+   tracks. All sizes are fixed or fr with a fixed minimum -- nothing sized
+   by content -- so each row gets identical columns. The last column fits
+   the PDF link + edit icon. */
 .bills-view {
-  --ledger-cols: minmax(150px, 1.35fr) minmax(160px, 1.45fr) repeat(3, minmax(84px, 1fr)) minmax(80px, .8fr) minmax(56px, auto);
+  --ledger-cols: minmax(120px, 1.55fr) minmax(150px, 2fr) repeat(3, minmax(76px, 1fr)) minmax(56px, .8fr) 76px;
+  --ledger-gap: 14px;
 }
 .ledger-cols,
 .bill-row {
   display: grid;
   grid-template-columns: var(--ledger-cols);
-  column-gap: 16px;
+  column-gap: var(--ledger-gap);
 }
 .ledger-cols {
   padding: 14px 0 9px;
@@ -2366,6 +2371,12 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 }
 .bill-num.accent { color: var(--accent); font-weight: 600; }
 .cell-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+/* Table layout: amounts and units right-aligned under right-aligned
+   headers, so figures line up digit for digit. */
+@media (min-width: 1101px) {
+  .cell-actual, .cell-without, .cell-saved, .cell-bank,
+  .ledger-cols > span:nth-child(n+3):nth-child(-n+6) { text-align: right; }
+}
 .bill-notes {
   grid-column: 1 / -1;
   margin: 0;

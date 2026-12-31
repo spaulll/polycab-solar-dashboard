@@ -1020,7 +1020,8 @@ function billRow(b){
   ];
   const lapsed = Number(b.lapsed_kwh) > 0
     ? `<span class="bill-sub warn">${units(b.lapsed_kwh)} lapsed</span>` : '<span class="bill-sub">none lapsed</span>';
-  const oneOff = Number(b.solar_cost_inr) ? `<span class="bill-sub">+ ${money(b.solar_cost_inr)} one-off</span>` : '';
+  // U+2011 (non-breaking hyphen): a narrow cell wraps before "one‑off", never inside it.
+  const oneOff = Number(b.solar_cost_inr) ? `<span class="bill-sub">+ ${money(b.solar_cost_inr)} one\u2011off</span>` : '';
   const pdf = b.has_pdf
     ? `<a class="export-link" href="/api/bills/${b.id}/pdf" target="_blank" rel="noopener" data-action="view-pdf" data-id="${b.id}">PDF</a>` : '';
   return `<article class="bill-row" id="bill-${b.id}" aria-label="Bill ${esc(period)}">
