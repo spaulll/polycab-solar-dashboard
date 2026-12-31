@@ -2780,6 +2780,7 @@ body { transition: background-color 520ms ease, color 380ms ease; }
   text-align: center;
 }
 .pdf-fallback p { margin: 0; }
+.pdf-loading .parse-title { color: var(--dim); font-weight: 500; }
 .pdf-fallback .parse-title { color: var(--text); font-weight: 600; }
 @media (min-width: 1020px) {
   .weather-card.pdf-card {

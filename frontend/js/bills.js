@@ -252,35 +252,77 @@ el('tokenClose').addEventListener('click', () => tokenDialog.close());
 
 // ---------- PDF viewer ----------
 // The browser's own PDF viewer in an iframe inside the shared sheet, with
-// Download and Open-in-new-tab. Browsers that can't show PDFs inline
+// Download and Open-in-new-tab. The page fetches the PDF itself and shows
+// it from an in-memory blob: URL. Download-manager extensions (IDM and
+// similar) grab page and frame loads of PDFs and turn them into downloads,
+// which left the frame blank; a page's own fetch and a blob: URL aren't
+// grabbed. Download stays a plain link to the server, so a download manager
+// may take that one, as it should. Browsers that can't show PDFs inline
 // (navigator.pdfViewerEnabled === false, e.g. Chrome on Android) get the
-// two buttons only. The iframe is dropped on close so the PDF is unloaded.
+// two buttons only.
+let pdfObjectUrl = null;   // blob: URL of the PDF last shown (kept for an open tab's reload)
+let pdfLoad = null;        // AbortController of the fetch in flight
+
+function releasePdf(){
+  if(pdfObjectUrl){
+    URL.revokeObjectURL(pdfObjectUrl);
+    pdfObjectUrl = null;
+  }
+}
+window.addEventListener('pagehide', releasePdf);
+
 const pdfDialog = makeDialog('pdfOverlay', 'pdfDrag', {
-  onClose: () => setTimeout(() => { if(el('pdfOverlay').hidden) el('pdfBody').replaceChildren(); }, 400),
+  onClose: () => {
+    if(pdfLoad){ pdfLoad.abort(); pdfLoad = null; }
+    setTimeout(() => { if(el('pdfOverlay').hidden) el('pdfBody').replaceChildren(); }, 400);
+  },
 });
 el('pdfClose').addEventListener('click', () => pdfDialog.close());
 
-function openPdf(id){
+function pdfMessage(title, text, cls = 'pdf-fallback'){
+  return `<div class="${cls}" role="status"><p class="parse-title">${esc(title)}</p>${text ? `<p>${esc(text)}</p>` : ''}</div>`;
+}
+
+async function openPdf(id){
   const bill = data?.bills?.bills.find(b => b.id === id);
   if(!bill || !bill.has_pdf) return;
   const url = `/api/bills/${id}/pdf`;
   const period = fmtPeriod(bill.period_start, bill.period_end);
   el('pdfTitle').textContent = period;
-  el('pdfOpen').href = url;
+  el('pdfOpen').href = url;                 // until the in-memory copy is ready
   el('pdfDownload').href = url;
   el('pdfDownload').setAttribute('download', `wbsedcl_${bill.period_start}_to_${bill.period_end}.pdf`);
   const body = el('pdfBody');
+  body.innerHTML = pdfMessage('Loading the PDF…', '', 'pdf-fallback pdf-loading');
+  pdfDialog.open(null);
+
+  if(pdfLoad) pdfLoad.abort();
+  const load = pdfLoad = new AbortController();
+  let blob;
+  try{
+    const res = await fetch(url, { signal: load.signal });
+    if(!res.ok) throw new Error(res.status === 404 ? 'No PDF is stored for this bill' : `The server answered ${res.status}`);
+    blob = new Blob([await res.arrayBuffer()], { type: 'application/pdf' });
+  }catch(err){
+    if(load.signal.aborted) return;           // closed or replaced meanwhile
+    pdfLoad = null;
+    body.innerHTML = pdfMessage('The PDF couldn’t be loaded', `${err.message || 'Network error'}. Download it or open it in a new tab.`);
+    return;
+  }
+  if(load !== pdfLoad || el('pdfOverlay').hidden) return;
+  pdfLoad = null;
+  releasePdf();
+  pdfObjectUrl = URL.createObjectURL(blob);
+  el('pdfOpen').href = pdfObjectUrl;
   if(navigator.pdfViewerEnabled === false){
-    body.innerHTML = '<div class="pdf-fallback"><p class="parse-title">This browser can’t show PDFs inside the page</p>'
-      + '<p>Open it in a new tab or download it.</p></div>';
+    body.innerHTML = pdfMessage('This browser can’t show PDFs inside the page', 'Open it in a new tab or download it.');
   }else{
     const frame = document.createElement('iframe');
     frame.className = 'pdf-frame';
     frame.title = `Bill PDF, ${period}`;
-    frame.src = `${url}#view=FitH`;
+    frame.src = `${pdfObjectUrl}#view=FitH`;
     body.replaceChildren(frame);
   }
-  pdfDialog.open(null);
 }
 
 // ---------- Form dialog (bills and costs share one sheet) ----------
