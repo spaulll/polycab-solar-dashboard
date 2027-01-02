@@ -818,6 +818,10 @@ footer { animation: none; }
   background: var(--panel);
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
+/* Keyboard focus: the same 2px accent ring as the other controls, in place
+   of the faint 1px shadow from styles.css. Drawn inside the button so the
+   neighbouring button can't cover it. */
+.range-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }
 select, .date-range input[type="date"] {
   min-height: 36px;
   border-color: var(--line);
