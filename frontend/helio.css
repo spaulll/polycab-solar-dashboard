@@ -2797,6 +2797,36 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 .pdf-fallback p { margin: 0; }
 .pdf-loading .parse-title { color: var(--dim); font-weight: 500; }
 .pdf-fallback .parse-title { color: var(--text); font-weight: 600; }
+/* Page images, for browsers without an inline PDF viewer: each page fits
+   the width; a tap zooms every page to a readable size and the box scrolls
+   both ways. */
+.pdf-pages {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.pdf-pages:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 14px; }
+.pdf-page {
+  flex: none;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .22);
+  cursor: zoom-in;
+}
+.pdf-pages.zoomed .pdf-page { width: max(1000px, 160%); cursor: zoom-out; }
+.pdf-page:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pdf-page img { display: block; width: 100%; height: auto; }
+.pdf-pages .pdf-fallback { flex: none; width: 100%; height: auto; }
 @media (min-width: 1020px) {
   .weather-card.pdf-card {
     width: min(980px, calc(100vw - 48px));

@@ -27,10 +27,10 @@ from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 from fastapi import (
-    Body, Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect,
+    Body, Depends, FastAPI, Header, HTTPException, Path, Query, Request, WebSocket, WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import UploadFile
 
@@ -902,6 +902,20 @@ async def api_bill_pdf(bill_id: int):
         # no-store: the browser must not keep a copy of the bill (it has the
         # consumer's name and address) in its disk cache.
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/bills/{bill_id}/pdf/pages/{page}")
+async def api_bill_pdf_page(bill_id: int, page: int = Path(ge=1, le=500)):
+    """
+    One page of the stored PDF as a WebP image, for browsers without an
+    inline PDF viewer. X-Page-Count tells the page how many pages to ask for.
+    """
+    image, count = await asyncio.to_thread(_bills_call, bills.pdf_page_image, bill_id, page)
+    return Response(
+        image, media_type="image/webp",
+        # no-store for the same reason as the PDF itself.
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "X-Page-Count": str(count)},
     )
 
 

@@ -259,9 +259,11 @@ el('tokenClose').addEventListener('click', () => tokenDialog.close());
 // grabbed. Download stays a plain link to the server, so a download manager
 // may take that one, as it should. Browsers that can't show PDFs inline
 // (navigator.pdfViewerEnabled === false, e.g. Chrome on Android) get the
-// two buttons only.
+// pages as images drawn by the server instead, fetched the same way; a tap
+// on a page zooms in on that spot and a second tap zooms back out.
 let pdfObjectUrl = null;   // blob: URL of the PDF last shown (kept for an open tab's reload)
 let pdfLoad = null;        // AbortController of the fetch in flight
+let pageUrls = [];         // blob: URLs of the page images on show
 
 function releasePdf(){
   if(pdfObjectUrl){
@@ -269,12 +271,21 @@ function releasePdf(){
     pdfObjectUrl = null;
   }
 }
-window.addEventListener('pagehide', releasePdf);
+
+function releasePages(){
+  pageUrls.forEach(u => URL.revokeObjectURL(u));
+  pageUrls = [];
+}
+window.addEventListener('pagehide', () => { releasePdf(); releasePages(); });
 
 const pdfDialog = makeDialog('pdfOverlay', 'pdfDrag', {
   onClose: () => {
     if(pdfLoad){ pdfLoad.abort(); pdfLoad = null; }
-    setTimeout(() => { if(el('pdfOverlay').hidden) el('pdfBody').replaceChildren(); }, 400);
+    setTimeout(() => {
+      if(!el('pdfOverlay').hidden) return;
+      el('pdfBody').replaceChildren();
+      releasePages();
+    }, 400);
   },
 });
 el('pdfClose').addEventListener('click', () => pdfDialog.close());
@@ -315,7 +326,7 @@ async function openPdf(id){
   pdfObjectUrl = URL.createObjectURL(blob);
   el('pdfOpen').href = pdfObjectUrl;
   if(navigator.pdfViewerEnabled === false){
-    body.innerHTML = pdfMessage('This browser can’t show PDFs inside the page', 'Open it in a new tab or download it.');
+    showPages(id, period);
   }else{
     const frame = document.createElement('iframe');
     frame.className = 'pdf-frame';
@@ -324,6 +335,95 @@ async function openPdf(id){
     body.replaceChildren(frame);
   }
 }
+
+// One page image from the server: a decoded <img> plus the PDF's page count.
+async function fetchPage(id, n, signal){
+  const res = await fetch(`/api/bills/${id}/pdf/pages/${n}`, { signal });
+  if(!res.ok){
+    let detail = null;
+    try{ detail = (await res.json()).detail; }catch(e){ /* not JSON */ }
+    throw new Error(typeof detail === 'string' ? detail : `The server answered ${res.status}`);
+  }
+  const count = Number(res.headers.get('X-Page-Count')) || 1;
+  const url = URL.createObjectURL(await res.blob());
+  pageUrls.push(url);
+  const img = new Image();
+  img.src = url;
+  await img.decode();                        // sized before it goes in: no collapsed frame
+  img.width = img.naturalWidth;
+  img.height = img.naturalHeight;
+  return { img, count };
+}
+
+function pageButton(img, n, count, period){
+  img.alt = count > 1 ? `Bill ${period}, page ${n} of ${count}` : `Bill ${period}`;
+  img.draggable = false;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pdf-page';
+  btn.setAttribute('aria-pressed', 'false');
+  btn.title = 'Zoom in';
+  btn.append(img);
+  return btn;
+}
+
+async function showPages(id, period){
+  const body = el('pdfBody');
+  releasePages();
+  body.innerHTML = pdfMessage('Loading the bill…', '', 'pdf-fallback pdf-loading');
+  const load = pdfLoad = new AbortController();
+  const current = () => load === pdfLoad && !el('pdfOverlay').hidden;
+  let box;
+  try{
+    const first = await fetchPage(id, 1, load.signal);
+    if(!current()) return;
+    box = document.createElement('div');
+    box.className = 'pdf-pages';
+    box.tabIndex = 0;                        // arrow keys scroll it once zoomed
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', 'Bill pages. Select a page to zoom in or out.');
+    box.append(pageButton(first.img, 1, first.count, period));
+    body.replaceChildren(box);
+    for(let n = 2; n <= first.count; n++){
+      const page = await fetchPage(id, n, load.signal);
+      if(!current()) return;
+      box.append(pageButton(page.img, n, first.count, period));
+    }
+  }catch(err){
+    if(load.signal.aborted || !current()) return;
+    const text = `${err.message || 'Network error'}. Open it in a new tab or download it.`;
+    if(box){
+      box.insertAdjacentHTML('beforeend', pdfMessage('The rest of the bill couldn’t be loaded', text, 'pdf-fallback pdf-pages-error'));
+    }else{
+      body.innerHTML = pdfMessage('The bill couldn’t be shown here', text);
+    }
+  }finally{
+    if(load === pdfLoad) pdfLoad = null;
+  }
+}
+
+// Zoom toggles for every page at once, keeping the tapped spot (or, from
+// the keyboard, the middle of the view) where it was.
+el('pdfBody').addEventListener('click', e => {
+  const btn = e.target.closest('.pdf-page');
+  const box = btn?.closest('.pdf-pages');
+  if(!box) return;
+  const view = box.getBoundingClientRect();
+  const keyboard = e.detail === 0;
+  const ax = keyboard ? view.left + view.width / 2 : e.clientX;
+  const ay = keyboard ? view.top + view.height / 2 : e.clientY;
+  const before = btn.getBoundingClientRect();
+  const fx = Math.min(1, Math.max(0, (ax - before.left) / before.width));
+  const fy = Math.min(1, Math.max(0, (ay - before.top) / before.height));
+  const zoom = box.classList.toggle('zoomed');
+  box.querySelectorAll('.pdf-page').forEach(b => {
+    b.setAttribute('aria-pressed', String(zoom));
+    b.title = zoom ? 'Zoom out' : 'Zoom in';
+  });
+  const after = btn.getBoundingClientRect();
+  box.scrollLeft += after.left + fx * after.width - ax;
+  box.scrollTop += after.top + fy * after.height - ay;
+});
 
 // ---------- Form dialog (bills and costs share one sheet) ----------
 let form = null;        // { type: 'bill' | 'cost', id, record }

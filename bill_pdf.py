@@ -12,10 +12,14 @@ fields, so nothing else from the page can leak into it.
 Text PDFs only: a scanned or photographed bill yields no text, and the
 caller falls back to manual entry. Nothing here touches the database or
 the disk; storage is bills.py's job.
+
+render_page() draws one page as a WebP image for browsers that can't show
+PDFs inline (Chrome on Android).
 """
 import io
 import logging
 import re
+import threading
 from datetime import date
 from typing import Optional
 
@@ -23,6 +27,18 @@ import pypdf
 
 MAX_PDF_BYTES = 5 * 1024 * 1024
 DAYS_PER_MONTH = 30.44
+
+# Page images: 1600 px wide keeps the bill's smallest print readable when
+# zoomed on a phone (an A4 page is ~225 KB as WebP at quality 80). The pixel
+# cap keeps an odd page shape (a long receipt) from eating memory, and
+# WebP can't go past 16383 px on a side.
+PAGE_IMAGE_WIDTH = 1600
+PAGE_IMAGE_MAX_PIXELS = 12_000_000
+PAGE_IMAGE_MAX_SIDE = 16_000
+PAGE_IMAGE_QUALITY = 80
+# PDFium isn't thread-safe, not even across documents, and the endpoints run
+# in a thread pool: one render at a time.
+_PDFIUM_LOCK = threading.Lock()
 
 # pypdf logs every recoverable quirk of a PDF; the caller only needs errors.
 logging.getLogger("pypdf").setLevel(logging.ERROR)
@@ -265,3 +281,47 @@ def parse_pdf(data: bytes) -> dict:
     out = parse_text(text)
     out["meta"]["pages"] = len(reader.pages)
     return out
+
+
+class RenderUnavailable(RuntimeError):
+    """pypdfium2 or Pillow isn't installed, so pages can't be drawn."""
+
+
+def render_page(data: bytes, index: int) -> tuple[bytes, int]:
+    """
+    (WebP image, page count) of page `index` (0-based) of a PDF, drawn
+    PAGE_IMAGE_WIDTH px wide. IndexError for a page the PDF doesn't have,
+    PdfError when PDFium can't open or draw it.
+    """
+    try:
+        import pypdfium2 as pdfium    # imported here: a missing wheel only disables page images
+        import PIL.Image  # noqa: F401  (pypdfium2's to_pil() needs Pillow)
+    except ImportError as e:
+        raise RenderUnavailable(f"Page images need {e.name}") from e
+    with _PDFIUM_LOCK:
+        try:
+            doc = pdfium.PdfDocument(data)
+        except pdfium.PdfiumError:
+            raise PdfError("The PDF couldn't be opened; it may be damaged")
+        try:
+            count = len(doc)
+            if not 0 <= index < count:
+                raise IndexError(index)
+            page = doc[index]
+            try:
+                width, height = page.get_size()     # points, page rotation applied
+                if width <= 0 or height <= 0:
+                    raise PdfError("The page has no size")
+                scale = min(PAGE_IMAGE_WIDTH / width,
+                            (PAGE_IMAGE_MAX_PIXELS / (width * height)) ** 0.5,
+                            PAGE_IMAGE_MAX_SIDE / height)
+                image = page.render(scale=scale).to_pil()
+            except pdfium.PdfiumError:
+                raise PdfError("The page couldn't be drawn")
+            finally:
+                page.close()
+            out = io.BytesIO()
+            image.save(out, "WEBP", quality=PAGE_IMAGE_QUALITY)
+        finally:
+            doc.close()
+    return out.getvalue(), count

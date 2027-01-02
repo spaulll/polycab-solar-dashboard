@@ -6,3 +6,5 @@ websockets>=12.0
 python-dotenv>=1.0
 pypdf>=4.0
 python-multipart>=0.0.9
+pypdfium2>=4.30
+Pillow>=10.0

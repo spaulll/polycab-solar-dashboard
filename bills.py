@@ -511,6 +511,19 @@ def pdf_for(bill_id: int) -> tuple[Path, str]:
     return path, Path(pdf_name(b["period_start"], b["period_end"])).name
 
 
+def pdf_page_image(bill_id: int, page: int) -> tuple[bytes, int]:
+    """(WebP image, page count) of page `page` (1-based) of a bill's stored PDF."""
+    path, _ = pdf_for(bill_id)
+    try:
+        return bill_pdf.render_page(path.read_bytes(), page - 1)
+    except IndexError:
+        raise BillsError(404, f"The PDF has no page {page}")
+    except bill_pdf.RenderUnavailable as e:
+        raise BillsError(501, str(e))
+    except bill_pdf.PdfError as e:
+        raise BillsError(422, str(e))
+
+
 def create_bill(payload: Any, pdf_data: Optional[bytes] = None) -> dict:
     row, items = validate_bill(payload)
     pdf = _PdfUpload(pdf_data) if pdf_data is not None else None
