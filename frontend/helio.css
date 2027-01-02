@@ -631,7 +631,7 @@ footer { animation: none; }
   margin: 0;
   color: var(--text);
   font-family: var(--display);
-  font-size: clamp(34px, 3.2vw, 43px);
+  font-size: clamp(31px, 2.9vw, 39px);
   font-weight: 500;
   line-height: .88;
   letter-spacing: -.065em;
@@ -650,44 +650,62 @@ footer { animation: none; }
   letter-spacing: .04em;
   transform: translateY(-50%);
 }
+/* Output state: a bare, tracked-out word tinted by the mood. While the
+   inverter produces, a sheen sweeps across it (faster at higher output);
+   a new mood tracks in from a soft blur. Min-height keeps the readout's
+   vertical rhythm from the old pill. */
 .gauge-state {
+  --state-ink: var(--faint);
+  --state-shine: 4.2s;
   min-height: 22px;
-  padding: 4px 8px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--panel) 78%, transparent);
-  color: var(--dim);
+  color: var(--state-ink);
   font-family: var(--mono);
+  padding-left: .24em; /* balances the trailing tracking so the word sits centred */
   font-size: 7px;
   font-weight: 600;
-  letter-spacing: .08em;
+  letter-spacing: .24em;
   text-transform: uppercase;
-  backdrop-filter: blur(8px);
 }
-.gauge-state-dot {
-  width: 5px;
-  height: 5px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--faint);
-  transition: background-color .6s ease, box-shadow .6s ease;
+.gauge-state[data-mood="sleeping"] { --state-ink: var(--night); }
+.gauge-state[data-mood="waking"],
+.gauge-state[data-mood="trickling"] { --state-ink: var(--steel); }
+.gauge-state[data-mood="cruising"],
+.gauge-state[data-mood="humming"],
+.gauge-state[data-mood="peaking"] { --state-ink: var(--accent); }
+.gauge-state[data-mood="humming"] { --state-shine: 3.2s; }
+.gauge-state[data-mood="peaking"] { --state-shine: 2.2s; }
+.gauge-state > span {
+  background: linear-gradient(100deg,
+    var(--state-ink) 0 38%,
+    color-mix(in srgb, var(--state-ink) 35%, var(--text)) 50%,
+    var(--state-ink) 62% 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+  animation: gauge-state-shine var(--state-shine) ease-in-out infinite;
 }
-.gauge-state[data-mood="sleeping"] .gauge-state-dot { background: var(--night); box-shadow: 0 0 7px var(--night); }
-.gauge-state[data-mood="waking"] .gauge-state-dot,
-.gauge-state[data-mood="trickling"] .gauge-state-dot { background: var(--steel); box-shadow: 0 0 7px color-mix(in srgb, var(--steel) 60%, transparent); }
-.gauge-state[data-mood="cruising"] .gauge-state-dot,
-.gauge-state[data-mood="humming"] .gauge-state-dot,
-.gauge-state[data-mood="peaking"] .gauge-state-dot { background: var(--accent); box-shadow: 0 0 8px var(--accent-line); }
+.gauge-state > span.swap {
+  animation: gauge-state-in .7s var(--ease-out) both, gauge-state-shine var(--state-shine) ease-in-out infinite;
+}
+.gauge-state:is([data-mood="resting"], [data-mood="sleeping"]) > span { background: none; color: var(--state-ink); animation: none; }
+.gauge-state:is([data-mood="resting"], [data-mood="sleeping"]) > span.swap { animation: gauge-state-in .7s var(--ease-out) both; }
+@keyframes gauge-state-shine {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+@keyframes gauge-state-in {
+  from { opacity: 0; filter: blur(3px); letter-spacing: .6em; }
+  to { opacity: 1; filter: none; letter-spacing: .24em; }
+}
 .gauge-telemetry {
   width: 100%;
   margin-top: -4px;
   padding-top: 10px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
   border-top: 1px solid var(--line);
 }
 .gauge-metric {
@@ -698,10 +716,11 @@ footer { animation: none; }
   gap: 3px;
   text-align: left;
 }
-.gauge-metric + .gauge-metric { padding-left: 10px; border-left: 1px solid var(--line); }
+.gauge-metric:first-child { padding-right: 8px; }
+.gauge-metric + .gauge-metric { padding-left: 8px; border-left: 1px solid var(--line); }
 .gauge-metric > span {
   color: var(--faint);
-  font-size: 7px;
+  font-size: 8px;
   font-weight: 650;
   letter-spacing: .11em;
   text-transform: uppercase;
@@ -709,13 +728,15 @@ footer { animation: none; }
 .gauge-rate,
 .gauge-load {
   min-width: 0;
+  max-width: 100%;
   margin: 0;
   overflow: hidden;
   color: var(--dim);
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.6px;
   font-weight: 500;
   line-height: 1.35;
+  letter-spacing: -.02em;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
@@ -729,7 +750,9 @@ footer { animation: none; }
 .gauge-panel.dim .gauge-visual::before { opacity: .08; }
 @media (prefers-reduced-motion: reduce) {
   .signal-pulse,
-  .gauge-node-halo { animation: none; }
+  .gauge-node-halo,
+  .gauge-state > span,
+  .gauge-state[data-mood] > span.swap { animation: none; }
   .gauge-needle,
   .gauge-fill { transition: none; }
 }
