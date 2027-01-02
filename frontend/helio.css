@@ -1404,7 +1404,7 @@ footer {
   .solar-command .glance-grid { padding-top: 18px; }
   .glance-item { padding: 0 10px; }
   .glance-value { font-size: clamp(19px, 6vw, 25px); }
-  .glance-unit { display: block; margin: 4px 0 0; }
+  .glance-unit { margin-left: 3px; }
   .glance-sub { white-space: normal; line-height: 1.25; }
   .live-signal-column { grid-template-columns: minmax(0, 1fr); }
   .output-command, .system-command { min-height: 0; padding: 18px; }
