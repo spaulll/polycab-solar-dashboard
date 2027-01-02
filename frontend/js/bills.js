@@ -1232,12 +1232,25 @@ function applyLayout(){
   });
 }
 
+// The picked layout's icon plays once (CSS .play). The class comes off
+// afterwards: left on, the animation would replay whenever the Bills view
+// is shown again.
+function playIcon(btn){
+  if(prefersReducedMotion()) return;
+  clearTimeout(btn._playTimer);
+  btn.classList.remove('play');
+  void btn.offsetWidth;                      // restart a run still in progress
+  btn.classList.add('play');
+  btn._playTimer = setTimeout(() => btn.classList.remove('play'), 700);
+}
+
 el('ledgerLayout').addEventListener('click', e => {
   const btn = e.target.closest('button[data-layout]');
   if(!btn || btn.dataset.layout === ledgerLayout) return;
   ledgerLayout = btn.dataset.layout;
   savePref(LAYOUT_KEY, ledgerLayout);
   applyLayout();
+  playIcon(btn);
 });
 phoneQuery.addEventListener('change', applyLayout);
 applyLayout();

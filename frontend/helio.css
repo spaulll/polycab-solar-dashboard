@@ -3150,6 +3150,51 @@ body { transition: background-color 520ms ease, color 380ms ease; }
 
 /* Ledger head: Grid / Table next to Add bill. */
 .ledger-tools { display: flex; align-items: center; gap: 10px; }
+/* The switch is two icon buttons. Picking a layout plays its icon once (the
+   squares pop in one by one; the table settles and draws its lines, js adds
+   .play); hovering a button nudges its icon. Transform, opacity and stroke
+   only. */
+.ledger-layout button { display: inline-flex; align-items: center; justify-content: center; padding: 5px 10px; }
+.layout-icon { display: block; width: 17px; height: 17px; overflow: visible; }
+.layout-icon > * {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--dur-med) var(--ease-spring);
+}
+.layout-icon :is(.t-head, .t-col, .t-row) { stroke-dasharray: 1 2; }
+@media (hover: hover) and (pointer: fine) {
+  .ledger-layout [data-layout="grid"]:hover rect:nth-child(1) { transform: translate(-1px, -1px); }
+  .ledger-layout [data-layout="grid"]:hover rect:nth-child(2) { transform: translate(1px, -1px); }
+  .ledger-layout [data-layout="grid"]:hover rect:nth-child(3) { transform: translate(-1px, 1px); }
+  .ledger-layout [data-layout="grid"]:hover rect:nth-child(4) { transform: translate(1px, 1px); }
+  .ledger-layout [data-layout="table"]:hover .t-col { transform: translateX(1.5px); }
+  .ledger-layout [data-layout="table"]:hover .t-row { transform: translateY(.8px); }
+}
+@keyframes layout-pop {
+  0% { transform: scale(.3); opacity: 0; }
+  55% { opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes layout-settle {
+  0% { transform: scale(.78); }
+  100% { transform: scale(1); }
+}
+@keyframes layout-draw {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  20% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+.ledger-layout [data-layout="grid"].play rect { animation: layout-pop 440ms var(--ease-spring) both; }
+.ledger-layout [data-layout="grid"].play rect:nth-child(2) { animation-delay: 60ms; }
+.ledger-layout [data-layout="grid"].play rect:nth-child(3) { animation-delay: 120ms; }
+.ledger-layout [data-layout="grid"].play rect:nth-child(4) { animation-delay: 180ms; }
+.ledger-layout [data-layout="table"].play .t-frame { animation: layout-settle 420ms var(--ease-spring) both; }
+.ledger-layout [data-layout="table"].play .t-head { animation: layout-draw 300ms var(--ease-out) 90ms both; }
+.ledger-layout [data-layout="table"].play .t-row { animation: layout-draw 300ms var(--ease-out) 170ms both; }
+.ledger-layout [data-layout="table"].play .t-col { animation: layout-draw 260ms var(--ease-out) 250ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .layout-icon > * { transition: none; animation: none !important; transform: none !important; }
+}
 
 @media (max-width: 620px) {
   /* Head: eyebrow and Add bill share the first row, the title gets the
