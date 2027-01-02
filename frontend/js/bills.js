@@ -1145,8 +1145,29 @@ function cell(cls, label, body){
   return `<div class="bill-cell ${cls}"><span class="cell-label">${label}</span>${body}</div>`;
 }
 
+// Short names for the wide table, meter names on phones (the other is display:none).
 function unitsLine(i, x, g){
-  return `<span class="bill-units"><span><b>${units(i)}</b> in</span><span><b>${units(x)}</b> out</span><span><b>${units(g)}</b> gen</span></span>`;
+  const u = (v, short, long) => `<span><b>${units(v)}</b> <span class="u-wide">${short}</span><span class="u-phone">${long}</span></span>`;
+  return `<span class="bill-units">${u(i, 'in', 'import')}${u(x, 'out', 'export')}${u(g, 'gen', 'generated')}</span>`;
+}
+
+function homeUse(h){
+  return `<span class="bill-sub bill-home"><span>home use</span> <b>${units(h)}</b></span>`;
+}
+
+// Phone-only bar: the whole track is the bill without solar, the accent part
+// what solar saved, the rest (neutral) what was still charged. Sized from the
+// saving, not the actual charge: a year total's actual also counts bills
+// without a tariff, which have no "without solar" figure.
+function savingsBar(saved, without){
+  const s = Number(saved), w = Number(without);
+  if(saved == null || without == null || !Number.isFinite(s) || !Number.isFinite(w) || w <= 0) return '';
+  const paid = Math.min(100, Math.max(0, (1 - s / w) * 100));
+  return `<div class="bill-bar${s < 0 ? ' over' : ''}" aria-hidden="true"><span style="width:${paid.toFixed(1)}%"></span></div>`;
+}
+
+function kwh(n){
+  return `${units(n)}<span class="u-phone"> kWh</span>`;
 }
 
 function billRow(b){
@@ -1168,12 +1189,13 @@ function billRow(b){
     ? `<a class="export-link" href="/api/bills/${b.id}/pdf" target="_blank" rel="noopener" data-action="view-pdf" data-id="${b.id}">PDF</a>` : '';
   return `<article class="bill-row" id="bill-${b.id}" aria-label="Bill ${esc(period)}">
     ${cell('cell-period', 'Period', `<strong class="bill-period">${esc(period)}${badge}</strong><span class="bill-sub">${sub}</span>`)}
-    ${cell('cell-units', 'Units (kWh)', `${unitsLine(b.import_kwh, b.export_kwh, b.generation_kwh)}<span class="bill-sub">home use ${units(b.home_use_kwh)}</span>`)}
+    ${cell('cell-units', 'Units (kWh)', `${unitsLine(b.import_kwh, b.export_kwh, b.generation_kwh)}${homeUse(b.home_use_kwh)}`)}
     ${cell('cell-actual', 'Actual', `<span class="bill-num">${money(b.actual_energy_inr)}</span>${oneOff}`)}
     ${cell('cell-without', 'Without solar', `<span class="bill-num">${money(b.without_solar_inr)}</span>`)}
-    ${cell('cell-saved', 'Saved', `<span class="bill-num accent">${money(b.saved_inr)}</span>`)}
-    ${cell('cell-bank', 'Banked', `<span class="bill-num">${units(b.carry_forward_kwh)}</span>${lapsed}`)}
+    ${cell('cell-saved', 'Saved', `<span class="bill-num accent${b.saved_inr == null ? ' none' : ''}">${money(b.saved_inr)}</span>`)}
+    ${cell('cell-bank', 'Banked', `<span class="bill-num">${kwh(b.carry_forward_kwh)}</span>${lapsed}`)}
     <div class="bill-cell cell-actions">${pdf}${editButton('edit-bill', b.id, `Edit bill ${period}`)}</div>
+    ${savingsBar(b.saved_inr, b.without_solar_inr)}
     ${notes.length ? `<ul class="bill-notes">${notes.join('')}</ul>` : ''}
   </article>`;
 }
@@ -1183,12 +1205,13 @@ function fyTotalRow(y){
   const missing = t.bills_without_savings ? `<span class="bill-sub">${plural(t.bills_without_savings, 'bill')} without a tariff</span>` : '';
   return `<div class="bill-row fy-total">
     ${cell('cell-period', 'Year', `<strong class="bill-period">${esc(y.label)} total</strong><span class="bill-sub">${plural(t.bills, 'bill')}</span>`)}
-    ${cell('cell-units', 'Units (kWh)', `${unitsLine(t.import_kwh, t.export_kwh, t.generation_kwh)}<span class="bill-sub">home use ${units(t.home_use_kwh)}</span>`)}
+    ${cell('cell-units', 'Units (kWh)', `${unitsLine(t.import_kwh, t.export_kwh, t.generation_kwh)}${homeUse(t.home_use_kwh)}`)}
     ${cell('cell-actual', 'Actual', `<span class="bill-num">${money(t.actual_energy_inr)}</span>`)}
     ${cell('cell-without', 'Without solar', `<span class="bill-num">${money(t.without_solar_inr)}</span>`)}
-    ${cell('cell-saved', 'Saved', `<span class="bill-num accent">${money(t.saved_inr)}</span>${missing}`)}
-    ${cell('cell-bank', 'Lapsed', `<span class="bill-num">${units(t.lapsed_kwh)}</span>`)}
+    ${cell('cell-saved', 'Saved', `<span class="bill-num accent${t.saved_inr == null ? ' none' : ''}">${money(t.saved_inr)}</span>${missing}`)}
+    ${cell('cell-bank', 'Lapsed', `<span class="bill-num">${kwh(t.lapsed_kwh)}</span>`)}
     <div class="bill-cell cell-actions"></div>
+    ${savingsBar(t.saved_inr, t.without_solar_inr)}
   </div>`;
 }
 
