@@ -111,11 +111,6 @@ function buildDial(max){
   ]);
   svg.appendChild(field);
 
-  const orbit = svgEl('g', { class: 'gauge-field-orbit' }, [
-    svgEl('circle', { cx: CX, cy: 48, r: 2.1, class: 'gauge-field-node' }),
-  ]);
-  svg.appendChild(orbit);
-
   const d = arcPath(CX, CY, R, START_RAD, END_RAD);
   svg.appendChild(svgEl('path', { d, class: 'gauge-aura' }));
   svg.appendChild(svgEl('path', { d, class: 'gauge-track' }));

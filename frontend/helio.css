@@ -543,13 +543,6 @@ footer { animation: none; }
   opacity: var(--gauge-field-opacity);
   transition: opacity .8s ease;
 }
-.gauge-field-orbit {
-  transform-origin: 120px 120px;
-  transform-box: view-box;
-  animation: gauge-field-orbit 14s linear infinite;
-}
-.gauge-field-node { fill: var(--steel); opacity: .58; }
-@keyframes gauge-field-orbit { to { transform: rotate(360deg); } }
 .gauge-aura {
   fill: none;
   stroke: var(--accent);
@@ -736,7 +729,6 @@ footer { animation: none; }
 .gauge-panel.dim .gauge-visual::before { opacity: .08; }
 @media (prefers-reduced-motion: reduce) {
   .signal-pulse,
-  .gauge-field-orbit,
   .gauge-node-halo { animation: none; }
   .gauge-needle,
   .gauge-fill { transition: none; }
