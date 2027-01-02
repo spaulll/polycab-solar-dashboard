@@ -1,28 +1,14 @@
-// Motion primitives: number tickers, value pops, card flashes and the
-// reduced-motion gate. Transform/opacity-friendly; every animation degrades
-// to an instant set when prefers-reduced-motion is active.
+// Motion primitives: rolling number tickers, value pops, card flashes and
+// the reduced-motion gate. Transform/opacity-friendly; every animation
+// degrades to an instant set when prefers-reduced-motion is active.
+
+import { rollText, canRoll } from './roller.js';
 
 export function prefersReducedMotion(){
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 const current = new WeakMap(); // element -> last rendered number
-
-function easeOutQuart(t){
-  return 1 - Math.pow(1 - t, 4);
-}
-
-// Gentle rise cue on a freshly-tweened number: re-trigger the .tick
-// keyframe so live values glide instead of swapping harshly.
-function popNumber(el){
-  if(prefersReducedMotion()) return;
-  if(!el || !el.classList) return;
-  if(el._tickTimer) clearTimeout(el._tickTimer);
-  el.classList.remove('tick');
-  void el.offsetWidth; // restart the keyframe
-  el.classList.add('tick');
-  el._tickTimer = setTimeout(() => el.classList.remove('tick'), 480);
-}
 
 // Soft accent wash across the owning card so a fresh reading reads as alive
 // without flashing the number itself. Throttled per card so rapid successive
@@ -42,56 +28,28 @@ function flashCard(el){
 }
 
 /**
- * Animate a .num element's textContent from its previous numeric value to
- * `to`, formatted with `digits` decimals. Snaps when the element has no
- * readable previous value (first paint / placeholder) or when reduced
- * motion is requested -- placeholders must never read as fake zeros.
+ * Roll a .num element to `to`, formatted with `digits` decimals: changed
+ * digits spin on their wheels (up when the value rises, down when it falls).
+ * Snaps when the element has no previous number (first paint / placeholder)
+ * -- placeholders must never read as fake zeros.
  */
 function tweenNumber(el, to, digits = 0){
+  if(!el) return;
   const target = Number(to);
   if(!Number.isFinite(target)){
-    el.textContent = '–';
+    rollText(el, '–');
     current.delete(el);
     return;
   }
   const from = current.get(el);
   current.set(el, target);
-
-  if(from === undefined || !Number.isFinite(from) || prefersReducedMotion()){
-    el.textContent = target.toFixed(digits);
+  const text = target.toFixed(digits);
+  if(from === undefined || !Number.isFinite(from)){
+    rollText(el, text, { animate: false });
     return;
   }
-  if(from === target){
-    el.textContent = target.toFixed(digits);
-    return;
-  }
-
-  // Restart any in-flight animation for this element.
-  if(el._tween){ cancelAnimationFrame(el._tween.raf); }
-
-  // Buttery count: slightly longer than before with a quart ease-out so
-  // large jumps decelerate silkily instead of stopping abruptly.
-  const delta = Math.abs(target - from);
-  const dur = Math.min(850, Math.max(450, 450 + delta * 2));
-  const t0 = performance.now();
-  const state = { raf: 0 };
-  el._tween = state;
-
-  popNumber(el);
-  flashCard(el);
-
-  const step = now => {
-    const p = Math.min(1, (now - t0) / dur);
-    const v = from + (target - from) * easeOutQuart(p);
-    if(p < 1){
-      el.textContent = v.toFixed(digits);
-      state.raf = requestAnimationFrame(step);
-    }else{
-      el.textContent = target.toFixed(digits);
-      el._tween = null;
-    }
-  };
-  state.raf = requestAnimationFrame(step);
+  if(from !== target) flashCard(el);
+  rollText(el, text, { trend: Math.sign(target - from) });
 }
 
 // ---------- Scroll reveals ----------
@@ -164,6 +122,11 @@ function swapText(el, text){
   const next = text ?? '–';
   const cur = el.textContent ?? '';
   if(cur === next) return;
+  // Number to number: roll the digits that changed instead of a text swap.
+  if(canRoll(cur) && canRoll(next)){
+    rollText(el, next);
+    return;
+  }
   const firstPaint = cur.trim() === '–' || cur.trim() === '';
   el.textContent = next;
   if(!firstPaint) pop(el);
@@ -323,4 +286,4 @@ function initPressEffects(){
   }, { passive: true });
 }
 
-export { tweenNumber, initReveals, initPressEffects, initLiquidCursorGlow, pop, swapText };
+export { tweenNumber, initReveals, initPressEffects, initLiquidCursorGlow, pop, swapText, rollText };

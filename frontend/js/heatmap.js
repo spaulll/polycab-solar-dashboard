@@ -6,6 +6,7 @@
 
 import { loadPref, savePref } from './prefs.js';
 import { fmt } from './format.js';
+import { rollText } from './motion.js';
 
 const el = id => document.getElementById(id);
 
@@ -242,11 +243,11 @@ function renderGrid(){
     const curYear = String(new Date().getFullYear());
     if(String(selectedYear) === curYear){
       note.hidden = false;
-      note.textContent = `partial year · ${withData} days · blank = no data`;
+      rollText(note, `partial year · ${withData} days · blank = no data`);
       note.title = 'The current year is in progress; blank days have no recorded data (never zero-filled).';
     }else if(withData < daysInYear){
       note.hidden = false;
-      note.textContent = `blank = no data · ${withData}/${daysInYear} days`;
+      rollText(note, `blank = no data · ${withData}/${daysInYear} days`);
       note.title = 'Gap days stay blank; they are never filled with zeros.';
     }else{
       note.hidden = true;

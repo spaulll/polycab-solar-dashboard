@@ -87,7 +87,7 @@ function renderNote(payload){
   const noteEl = el('tempNote');
   const note = deratingNote(payload?.by_output);
   if(note){
-    noteEl.textContent = note;
+    swapText(noteEl, note);
     noteEl.title =
       'Energy-weighted DC→AC efficiency of the top output band compared ' +
       'with mid-range bands. Informational — heat-related losses are ' +

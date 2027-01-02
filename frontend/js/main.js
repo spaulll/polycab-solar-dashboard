@@ -33,7 +33,7 @@ import { initGlance } from './glance.js';
 import { loadDbHealth } from './dbhealth.js';
 import { initHeatmap, renderHeatmap } from './heatmap.js';
 import { initStatsToggle } from './statsToggle.js';
-import { initReveals, initPressEffects, initLiquidCursorGlow } from './motion.js';
+import { initReveals, initPressEffects, initLiquidCursorGlow, rollText } from './motion.js';
 import { toast } from './toast.js';
 import { initPullToRefresh } from './pullRefresh.js';
 import { initMobileMotion, mobileUsesLocalTransitions } from './mobileMotion.js';
@@ -129,7 +129,7 @@ let pcRange = 'today';
 
 async function loadPowercutCount(){
   try{
-    document.getElementById('pcCount').textContent = await fetchPowercutCount(pcRange);
+    rollText(document.getElementById('pcCount'), await fetchPowercutCount(pcRange));
   }catch(e){
     console.error('Failed to load powercut count', e);
   }

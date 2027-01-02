@@ -22,7 +22,7 @@ import { state } from './state.js';
 import { fmt, fmtClock } from './format.js';
 import { fetchTodayProjection, fetchTomorrowForecast } from './api.js';
 import { getDayWindow, getNextSunrise } from './sun.js';
-import { prefersReducedMotion } from './motion.js';
+import { prefersReducedMotion, rollText } from './motion.js';
 
 const el = id => document.getElementById(id);
 const NATIVE_CHART_DPR = Chart.defaults.devicePixelRatio;
@@ -1024,7 +1024,7 @@ function renderDailyMonth(){
   if(tag){
     const total = sliced.reduce((sum, d) => sum + (Number(d.energy_kwh) || 0), 0);
     tag.hidden = false;
-    tag.textContent = `${fmtMonthLong(dailyMonth)} · ${fmt(total, 1)} kWh`;
+    rollText(tag, `${fmtMonthLong(dailyMonth)} · ${fmt(total, 1)} kWh`);
   }
 }
 
@@ -1293,8 +1293,8 @@ function updateMonthlyYoYTag(byMonth, months){
   tag.hidden = false;
   const sign = pct >= 0 ? '+' : '';
   const prevKey = shiftMonthKey(best.month, -12);
-  tag.textContent =
-    `${fmtMonthShort(best.month)} ${sign}${pct}% vs \u2019${prevKey.slice(2, 4)}`;
+  rollText(tag,
+    `${fmtMonthShort(best.month)} ${sign}${pct}% vs \u2019${prevKey.slice(2, 4)}`);
   tag.title = `${fmtMonthLong(best.month)}: ${fmt(best.kwh, 1)} kWh vs ` +
     `${fmtMonthYear(prevKey)}: ${fmt(best.prevKwh, 1)} kWh`;
 }

@@ -11,6 +11,7 @@
 // closed are merged in, server list authoritative).
 
 import { fetchErrors } from './api.js';
+import { rollText } from './motion.js';
 
 const el = id => document.getElementById(id);
 
@@ -27,7 +28,7 @@ function renderCounter(){
   const n = errors.length;
   pill.hidden = n === 0;
   errNone.hidden = n > 0;
-  if(n) pillCount.textContent = String(n);
+  if(n) rollText(pillCount, String(n));
 }
 
 // ---------- Episode list (popup) ----------

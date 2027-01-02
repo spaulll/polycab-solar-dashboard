@@ -7,7 +7,7 @@
 // SVG remains decorative; the panel itself is an accessible ARIA meter.
 
 import { INVERTER_RATED_W } from './config.js';
-import { tweenNumber } from './motion.js';
+import { tweenNumber, rollText } from './motion.js';
 import { svgEl, polar, arcPath } from './svg.js';
 
 const el = id => document.getElementById(id);
@@ -227,11 +227,11 @@ function renderReadout(watts){
   const rateEl = el('gaugeRate');
   if(rateEl){
     if(lastNight && debugWatts === null && demoTimer === null){
-      rateEl.textContent = sunriseHint ? `until ${sunriseHint}` : 'until sunrise';
+      rollText(rateEl, sunriseHint ? `until ${sunriseHint}` : 'until sunrise');
       rateEl.classList.toggle('active', false);
     }else{
       const text = watts !== null ? fmtRate(watts) : '';
-      rateEl.textContent = text || '\u00a0';
+      rollText(rateEl, text || '\u00a0');
       rateEl.classList.toggle('active', Boolean(text));
     }
   }
@@ -274,7 +274,7 @@ function renderMood(watts){
     }
   }
   if(moodSubEl){
-    moodSubEl.textContent = sub || '\u00a0';
+    rollText(moodSubEl, sub || '\u00a0');
     moodSubEl.classList.toggle('active', Boolean(sub));
   }
 }

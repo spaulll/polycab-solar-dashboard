@@ -4,7 +4,7 @@
 
 import { fmtTime, fmtTimeShort } from './format.js';
 import { setNightMode } from './state.js';
-import { swapText, tweenNumber } from './motion.js';
+import { swapText, tweenNumber, rollText } from './motion.js';
 
 const el = id => document.getElementById(id);
 
@@ -46,7 +46,7 @@ function setConn(state){ // 'live' | 'syncing'
 
 function tickDegraded(){
   const mins = Math.floor((Date.now() - degradedSince) / 60000);
-  if(mins >= 1) connText.textContent = `Offline · ${mins}m`;
+  if(mins >= 1) rollText(connText, `Offline · ${mins}m`);
 }
 
 // Transient read errors keep the green dot but explain the stall.
@@ -108,7 +108,7 @@ function setLastUpdated(iso){
   // in the title tooltip. Writes only the inner span so the SVG survives.
   const label = el('lastUpdatedText');
   const stamp = iso ? fmtTime(iso).replace(/^updated\s*/, '') : 'no data';
-  if(label) label.textContent = stamp;
+  if(label) rollText(label, stamp);
   if(lastUpdated) lastUpdated.title = iso ? 'Last reading ' + stamp : 'Waiting for first reading';
 }
 
@@ -161,7 +161,7 @@ function renderGenerationSummary(summary){
       const cf = cap.capacity_factor_today_pct;
       if(y !== null && y !== undefined && cf !== null && cf !== undefined){
         todaySub.hidden = false;
-        todaySub.textContent = `${Number(y).toFixed(1)} kWh/kWp · CF ${Number(cf).toFixed(1)}%`;
+        rollText(todaySub, `${Number(y).toFixed(1)} kWh/kWp · CF ${Number(cf).toFixed(1)}%`);
         todaySub.title = 'kWh per kWp installed — specific yield today. CF = today kWh ÷ (kWp × 24h). Not true Performance Ratio (needs pyranometer).';
       }else{
         todaySub.hidden = true;
@@ -171,7 +171,7 @@ function renderGenerationSummary(summary){
       const my = cap.month_kwh_per_kwp;
       if(my !== null && my !== undefined){
         monthSub.hidden = false;
-        monthSub.textContent = `${Number(my).toFixed(1)} kWh/kWp`;
+        rollText(monthSub, `${Number(my).toFixed(1)} kWh/kWp`);
         monthSub.title = 'kWh per kWp installed — specific yield this month. Not true Performance Ratio (needs pyranometer).';
       }else{
         monthSub.hidden = true;
@@ -213,7 +213,7 @@ function renderDelta(id, pct, ctx = {}){
   const arrow = up ? '▲' : '▼';
   const sign = up ? '+' : '';
   node.hidden = false;
-  node.textContent = `${arrow} ${sign}${v.toFixed(1)}% ${ctx.label || ''}`.trim();
+  rollText(node, `${arrow} ${sign}${v.toFixed(1)}% ${ctx.label || ''}`.trim());
   node.classList.toggle('up', up);
   node.classList.toggle('down', !up);
   const cur = ctx.cur !== null && ctx.cur !== undefined ? `${Number(ctx.cur).toFixed(1)} kWh` : '–';
@@ -246,7 +246,7 @@ function stopOfflineTicker(){
 
 function tickOfflineTimer(){
   if(offlineSinceMs === null) return;
-  invOfflineTimer.textContent = 'Offline for ' + fmtDuration((Date.now() - offlineSinceMs) / 1000);
+  rollText(invOfflineTimer, 'Offline for ' + fmtDuration((Date.now() - offlineSinceMs) / 1000));
 }
 
 /**

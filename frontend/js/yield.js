@@ -6,26 +6,36 @@
 
 import { fetchGenerationStats } from './api.js';
 import { fmtEnergy } from './format.js';
-import { pop, swapText } from './motion.js';
+import { rollText, swapText } from './motion.js';
 
 const el = id => document.getElementById(id);
 
 const fromInput = el('yieldFrom'), toInput = el('yieldTo');
 
-const unit = name => '<span class="unit">' + name + '</span>';
-
 // Guarded request id so a slow response for an old range can't overwrite
 // the numbers of a newer selection.
 let reqId = 0;
 
+// Value + unit chip: the number rolls in its own span so the unit never
+// spins. First paint (placeholder '–') snaps in.
 function setEnergy(id, kwh){
   const parts = fmtEnergy(kwh);
   const node = el(id);
-  const next = parts ? parts[0] + unit(parts[1]) : '–';
-  if(node.innerHTML === next) return;
-  const firstPaint = node.textContent.trim() === '–' || node.textContent.trim() === '';
-  node.innerHTML = next;
-  if(!firstPaint) pop(node);
+  if(!parts){
+    if(node.textContent !== '–') node.textContent = '–';
+    return;
+  }
+  let num = node.querySelector(':scope > .yield-num');
+  let unit = node.querySelector(':scope > .unit');
+  if(!num || !unit){
+    num = document.createElement('span');
+    num.className = 'yield-num';
+    unit = document.createElement('span');
+    unit.className = 'unit';
+    node.replaceChildren(num, unit);
+  }
+  rollText(num, parts[0]);
+  if(unit.textContent !== parts[1]) unit.textContent = parts[1];
 }
 
 function setDateLabel(id, day){

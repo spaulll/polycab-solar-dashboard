@@ -4,6 +4,7 @@
 
 import { WEATHER_REFRESH_MS } from './config.js';
 import { fetchWeather, fetchTomorrowForecast } from './api.js';
+import { rollText } from './motion.js';
 
 const el = id => document.getElementById(id);
 
@@ -33,7 +34,7 @@ function render(w){
   chip.classList.toggle('unavailable', unavailable);
 
   chipIcon.innerHTML = iconSVG(unavailable ? 'cloudy' : w.icon);
-  chipTemp.textContent = unavailable ? '–°' : `${Math.round(w.temp)}°`;
+  rollText(chipTemp, unavailable ? '–°' : `${Math.round(w.temp)}°`);
 
   if(unavailable){
     el('wcTemp').textContent = '–°';
@@ -49,17 +50,17 @@ function render(w){
 
   // Popup card
   el('wcIcon').innerHTML = iconSVG(w.icon);
-  el('wcTemp').textContent = `${Math.round(w.temp)}°`;
+  rollText(el('wcTemp'), `${Math.round(w.temp)}°`);
   el('wcCondition').textContent = w.condition;
-  el('wcFeels').textContent = `${Math.round(w.feels_like)}°`;
-  el('wcHumidity').textContent = w.humidity != null ? `${w.humidity}%` : '–';
-  el('wcWind').textContent = `${w.wind_speed} km/h`;
-  el('wcCloud').textContent = w.cloud_cover != null ? `${w.cloud_cover}%` : '–';
-  el('wcPop').textContent = `${w.pop ?? 0}%`;
-  el('wcHiLo').textContent =
+  rollText(el('wcFeels'), `${Math.round(w.feels_like)}°`);
+  rollText(el('wcHumidity'), w.humidity != null ? `${w.humidity}%` : '–');
+  rollText(el('wcWind'), `${w.wind_speed} km/h`);
+  rollText(el('wcCloud'), w.cloud_cover != null ? `${w.cloud_cover}%` : '–');
+  rollText(el('wcPop'), `${w.pop ?? 0}%`);
+  rollText(el('wcHiLo'),
     w.high != null && w.low != null
       ? `${Math.round(w.high)}° / ${Math.round(w.low)}°`
-      : '–';
+      : '–');
 
   const fc = Array.isArray(w.forecast) ? w.forecast : [];
   el('wcForecast').innerHTML = fc.length
@@ -104,9 +105,9 @@ function renderTomorrowPopup(t){
       dayName = d.toLocaleDateString([], {weekday: 'short', day: 'numeric', month: 'short'}) + ' ';
   }
   node.hidden = false;
-  node.textContent = dayName
+  rollText(node, dayName
     ? `Tomorrow (${dayName.trim()}) ≈ ${exp} kWh (typical ${typ}${cloud})`
-    : `Tomorrow ≈ ${exp} kWh (typical ${typ}${cloud})`;
+    : `Tomorrow ≈ ${exp} kWh (typical ${typ}${cloud})`);
   node.title = `Expected ${t.date || 'tomorrow'} from daylight-cloud derate of your typical day. Provider: ${t.provider || '–'}. Estimated, not metered.`;
 }
 

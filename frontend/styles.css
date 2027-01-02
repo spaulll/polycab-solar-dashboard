@@ -2770,11 +2770,6 @@ html{ scroll-behavior: smooth; }
   100%{ transform: scale(1); }
 }
 
-@keyframes num-pop{
-  0%{ transform: translateY(3px); opacity: 0.4; }
-  100%{ transform: none; opacity: 1; }
-}
-
 @keyframes spark-draw{
   from{ stroke-dashoffset: 220; opacity: 0; }
   to{ stroke-dashoffset: 0; opacity: 1; }
@@ -2941,8 +2936,40 @@ footer{ animation: rise-in var(--dur-xl) var(--ease-enter) both; animation-delay
 .night-banner.show{ animation: banner-in var(--dur-med) var(--ease-enter) both; }
 .night-banner .moon{ animation: mood-twinkle 3s ease-in-out infinite; }
 
-/* ---------- Live value ticks: gentle rise on fresh numbers ---------- */
-.num.tick{ display: inline-block; animation: num-pop 0.45s var(--ease-enter); }
+/* ---------- Rolling digits (js/roller.js) ----------
+   Glyphs are generated content so the host's textContent stays the real
+   string (held in nf-sr). Each digit box keeps the host's font metrics; a
+   spinning digit hides its glyph and shows a reel of rows, clipped 0.125em
+   past the box and faded over 0.25em at each edge (NumberFlow's mask). Rows
+   sit 0.25em apart (GAP_EM in roller.js), so resting neighbours stay hidden. */
+nf-root{ position: relative; }
+nf-g{ white-space: nowrap; }
+nf-d, nf-s, nf-t{ display: inline-block; white-space: pre; }
+nf-d{ position: relative; }
+nf-d::before, nf-s::before, nf-t::before, nf-sp::before, nf-row::before{ content: attr(data-c); }
+nf-d.nf-spin::before{ visibility: hidden; }
+nf-col{
+  position: absolute;
+  inset: -0.125em 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 0.25em, #000 calc(100% - 0.25em), transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 0.25em, #000 calc(100% - 0.25em), transparent);
+}
+nf-reel{ position: absolute; inset: 0.125em 0; }
+nf-row{ position: absolute; inset: 0; text-align: center; white-space: pre; }
+nf-root > .nf-ghost{ position: absolute; margin: 0; pointer-events: none; }
+nf-sr{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* Fresh-reading flash: a soft accent wash sweeping the card edge. */
 .stat-card,

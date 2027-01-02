@@ -9,6 +9,7 @@ import { fmt, fmtClock, localDayKey } from './format.js';
 import { state } from './state.js';
 import { getNextSunrise } from './sun.js';
 import { latestReading } from './ui.js';
+import { rollText } from './motion.js';
 
 const $ = id => document.getElementById(id);
 
@@ -81,7 +82,7 @@ function text(id){
 
 function setText(id, value){
   const el = $(id);
-  if(el && value) el.textContent = value;
+  if(el && value) rollText(el, value);
 }
 
 function parseNum(s){
@@ -125,11 +126,11 @@ function syncNumbers(){
   const sum = $('statsToggleSummary');
   if(sum){
     if(!night && solar !== null && today !== null){
-      sum.textContent = `${fmt(solar, 0)} W · ${fmt(today, 2)} kWh today`;
+      rollText(sum, `${fmt(solar, 0)} W · ${fmt(today, 2)} kWh today`);
     }else if(night && today !== null){
-      sum.textContent = `asleep · ${fmt(today, 2)} kWh today`;
+      rollText(sum, `asleep · ${fmt(today, 2)} kWh today`);
     }else{
-      sum.textContent = '';
+      rollText(sum, '');
     }
   }
 
@@ -173,16 +174,16 @@ function syncNumbers(){
       const rise = getNextSunrise();
       const clock = rise && !Number.isNaN(rise.getTime())
         ? fmtClock(rise.toISOString()) : null;
-      nowSub.textContent = clock ? `resumes ${clock}` : 'inverter asleep';
+      rollText(nowSub, clock ? `resumes ${clock}` : 'inverter asleep');
       nowSub.title = clock
         ? `Inverter asleep overnight — resumes around ${clock}.`
         : 'Inverter asleep overnight.';
     }else if(plantKwp && nowW !== null && nowW > 0){
       const pctCap = (nowW / (plantKwp * 1000)) * 100;
-      nowSub.textContent = `${Math.round(pctCap)}% · ${Number(plantKwp).toFixed(1)} kWp`;
+      rollText(nowSub, `${Math.round(pctCap)}% · ${Number(plantKwp).toFixed(1)} kWp`);
       nowSub.title = `Live output as % of installed DC capacity (${plantKwp} kWp). Gauge dial stays on inverter rating.`;
     }else{
-      if(nowSub.textContent !== 'solar input') nowSub.textContent = 'solar input';
+      rollText(nowSub, 'solar input');
       nowSub.removeAttribute('title');
     }
   }

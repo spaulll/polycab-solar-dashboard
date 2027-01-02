@@ -3,6 +3,7 @@
 // Null-safe: missing DB or nulls degrade to –, never crash.
 
 import { fetchDbStatus } from './api.js';
+import { rollText } from './motion.js';
 
 const el = id => document.getElementById(id);
 
@@ -31,7 +32,7 @@ function fmtCleanup(iso){
 function setRow(id, value, title){
   const node = el(id);
   if(!node) return;
-  node.textContent = value;
+  rollText(node, value);
   if(title !== undefined) node.title = title;
 }
 

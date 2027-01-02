@@ -15,7 +15,7 @@
 
 import { fetchBills, fetchPayback, fetchCosts, writeBillsData } from './api.js';
 import { fmtMoneyExact } from './format.js';
-import { swapText, prefersReducedMotion } from './motion.js';
+import { swapText, prefersReducedMotion, rollText } from './motion.js';
 import { toast } from './toast.js';
 import { loadImpact } from './impact.js';
 
@@ -697,7 +697,7 @@ function updateChargeTotals(){
     if(Number.isFinite(n)) sums[c.kind] += n;
   }
   const total = sums.energy + sums.solar_cost + sums.other;
-  out.textContent = `Energy ${money(sums.energy)} · total ${money(total)}`;
+  rollText(out, `Energy ${money(sums.energy)} · total ${money(total)}`);
 }
 
 view.addEventListener('click', onAction);

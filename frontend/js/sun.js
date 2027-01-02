@@ -10,7 +10,7 @@ import { SUN_COUNTDOWN_TICK_MS } from './config.js';
 import { fmtClock, fmtDuration } from './format.js';
 import { fetchSunInfo } from './api.js';
 import { svgEl } from './svg.js';
-import { prefersReducedMotion, swapText } from './motion.js';
+import { prefersReducedMotion, swapText, rollText } from './motion.js';
 import { setSunriseHint } from './gauge.js';
 
 const el = id => document.getElementById(id);
@@ -304,18 +304,18 @@ function tickNightBanner(){
   }
   const clock = fmtClock(sunTargetSunrise.toISOString());
   const next = `Inverter asleep · resumes ${clock}`;
-  if(node.textContent !== next) node.textContent = next;
+  rollText(node, next);
 }
 
 function tickSunCountdown(){
   const target = sunIsNight ? sunTargetSunrise : sunTargetSunset;
   if(!target){
-    el('sunCountdown').textContent = '–';
+    rollText(el('sunCountdown'), '–');
     return;
   }
   const now = new Date();
   const secondsLeft = (target - now) / 1000;
-  el('sunCountdown').textContent = fmtDuration(secondsLeft);
+  rollText(el('sunCountdown'), fmtDuration(secondsLeft));
   tickNightBanner();
   // Keep the gauge + glance overnight copy naming the same sunrise clock.
   try{
