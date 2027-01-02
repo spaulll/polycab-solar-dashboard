@@ -18,6 +18,7 @@ import { fmtMoneyExact } from './format.js';
 import { swapText, prefersReducedMotion, rollText } from './motion.js';
 import { toast } from './toast.js';
 import { loadImpact } from './impact.js';
+import { loadPref, savePref } from './prefs.js';
 
 const el = id => document.getElementById(id);
 const view = document.querySelector('.view[data-view="bills"]');
@@ -1145,9 +1146,9 @@ function cell(cls, label, body){
   return `<div class="bill-cell ${cls}"><span class="cell-label">${label}</span>${body}</div>`;
 }
 
-// Short names for the wide table, meter names on phones (the other is display:none).
+// Short names in the table, meter names on the cards (the other is display:none).
 function unitsLine(i, x, g){
-  const u = (v, short, long) => `<span><b>${units(v)}</b> <span class="u-wide">${short}</span><span class="u-phone">${long}</span></span>`;
+  const u = (v, short, long) => `<span><b>${units(v)}</b> <span class="u-table">${short}</span><span class="u-card">${long}</span></span>`;
   return `<span class="bill-units">${u(i, 'in', 'import')}${u(x, 'out', 'export')}${u(g, 'gen', 'generated')}</span>`;
 }
 
@@ -1155,10 +1156,10 @@ function homeUse(h){
   return `<span class="bill-sub bill-home"><span>home use</span> <b>${units(h)}</b></span>`;
 }
 
-// Phone-only bar: the whole track is the bill without solar, the accent part
-// what solar saved, the rest (neutral) what was still charged. Sized from the
-// saving, not the actual charge: a year total's actual also counts bills
-// without a tariff, which have no "without solar" figure.
+// Card-only bar: the whole (neutral) track is the bill without solar, the
+// accent fill what was actually charged, so the unfilled rest is the saving.
+// Sized from the saving, not the actual charge: a year total's actual also
+// counts bills without a tariff, which have no "without solar" figure.
 function savingsBar(saved, without){
   const s = Number(saved), w = Number(without);
   if(saved == null || without == null || !Number.isFinite(s) || !Number.isFinite(w) || w <= 0) return '';
@@ -1167,7 +1168,7 @@ function savingsBar(saved, without){
 }
 
 function kwh(n){
-  return `${units(n)}<span class="u-phone"> kWh</span>`;
+  return `${units(n)}<span class="u-card"> kWh</span>`;
 }
 
 function billRow(b){
@@ -1214,6 +1215,32 @@ function fyTotalRow(y){
     ${savingsBar(t.saved_inr, t.without_solar_inr)}
   </div>`;
 }
+
+// ---------- Ledger layout: grid of cards (default) or table ----------
+// Phones always get the grid: the table's seven columns don't fit.
+const LAYOUTS = ['grid', 'table'];
+const LAYOUT_KEY = 'billsLayout';
+const phoneQuery = matchMedia('(max-width: 620px)');
+let ledgerLayout = loadPref(LAYOUT_KEY, LAYOUTS, 'grid');
+
+function applyLayout(){
+  el('billsLedger').classList.toggle('ledger-grid', ledgerLayout === 'grid' || phoneQuery.matches);
+  el('ledgerLayout').querySelectorAll('button[data-layout]').forEach(b => {
+    const on = b.dataset.layout === ledgerLayout;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+
+el('ledgerLayout').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-layout]');
+  if(!btn || btn.dataset.layout === ledgerLayout) return;
+  ledgerLayout = btn.dataset.layout;
+  savePref(LAYOUT_KEY, ledgerLayout);
+  applyLayout();
+});
+phoneQuery.addEventListener('change', applyLayout);
+applyLayout();
 
 function renderLedger(){
   const host = el('billsLedger');
